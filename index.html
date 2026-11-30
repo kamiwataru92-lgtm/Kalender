@@ -61,6 +61,7 @@
 
     .date-bar input {
       flex: 1;
+      min-width: 0;
       margin: 0;
     }
 
@@ -569,6 +570,166 @@
       white-space: nowrap;
     }
 
+    /* ---- 家計簿のグラフ ---- */
+    :root {
+      --chart-surface: #ffffff;
+      --chart-ink: #20283a;
+      --chart-ink-2: #687386;
+      --chart-grid: #e7e7e7;
+      --chart-axis: #c2c2c2;
+      --chart-ref: #9aa3b2;
+      --chart-income: #257de0;  /* 収入（カテゴリ1） */
+      --chart-expense: #f47230; /* 支出（カテゴリ2） */
+      --chart-line: #257de0;    /* 累計の線（1系列） */
+    }
+
+    .chart {
+      position: relative;
+      touch-action: pan-y;
+    }
+
+    .chart svg {
+      display: block;
+      width: 100%;
+      overflow: visible;
+    }
+
+    .chart svg:focus {
+      outline: none;
+    }
+
+    .chart svg:focus-visible {
+      outline: 2px solid #3659d9;
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    .chart text {
+      font-family: inherit;
+      font-size: 11px;
+      fill: var(--chart-ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart text.chart-label {
+      fill: var(--chart-ink);
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .chart text.chart-current {
+      fill: var(--chart-ink);
+      font-weight: bold;
+    }
+
+    .chart-note {
+      margin: -4px 0 10px;
+      font-size: 14px;
+    }
+
+    .chart-note b {
+      font-size: 16px;
+    }
+
+    .chart-verdict {
+      display: block;
+      margin-top: 2px;
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--chart-ink-2);
+      margin: -4px 0 8px;
+    }
+
+    .chart-legend .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: -1px;
+    }
+
+    .chart-hint {
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      z-index: 2;
+      pointer-events: none;
+      background: var(--chart-surface);
+      border: 1px solid rgba(11, 11, 11, 0.1);
+      border-radius: 8px;
+      box-shadow: 0 4px 14px #0000001a;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--chart-ink-2);
+      white-space: nowrap;
+    }
+
+    .chart-tooltip .tt-title {
+      color: var(--chart-ink-2);
+      margin-bottom: 3px;
+    }
+
+    .chart-tooltip .tt-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.6;
+    }
+
+    .chart-tooltip .tt-key {
+      display: inline-block;
+      width: 10px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    .chart-tooltip .tt-row b {
+      color: var(--chart-ink);
+      font-size: 13px;
+    }
+
+    .chart-table {
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    .chart-table summary {
+      cursor: pointer;
+      color: #3659d9;
+    }
+
+    .chart-table table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-table th,
+    .chart-table td {
+      text-align: right;
+      padding: 5px 4px;
+      border-bottom: 1px solid #eef1f6;
+    }
+
+    .chart-table th:first-child,
+    .chart-table td:first-child {
+      text-align: left;
+    }
+
+    .chart-table th {
+      color: var(--chart-ink-2);
+      font-weight: normal;
+    }
+
     /* ---- 時間割 ---- */
     .timetable-scroll {
       overflow-x: auto;
@@ -1070,6 +1231,31 @@
       </section>
 
       <section class="summary">
+        <h2 id="paceHeading">📈 今月の支出ペース</h2>
+        <p class="chart-note" id="paceNote"></p>
+        <div class="chart" id="paceChart"></div>
+      </section>
+
+      <section class="summary">
+        <h2>📊 月ごとの収入と支出</h2>
+        <div class="chart-legend" aria-hidden="true">
+          <span><i class="swatch" style="background: var(--chart-income)"></i>収入</span>
+          <span><i class="swatch" style="background: var(--chart-expense)"></i>支出</span>
+        </div>
+        <div class="chart" id="monthlyChart"></div>
+        <p class="muted chart-hint">月をタップすると、その月を表示します。</p>
+        <details class="chart-table">
+          <summary>表で見る</summary>
+          <table>
+            <thead>
+              <tr><th>月</th><th>収入</th><th>支出</th><th>差額</th></tr>
+            </thead>
+            <tbody id="monthlyTable"></tbody>
+          </table>
+        </details>
+      </section>
+
+      <section class="summary">
         <h2>📂 今月の支出の内訳</h2>
         <div id="categoryBreakdown"></div>
       </section>
@@ -1232,6 +1418,8 @@
       } catch (error) {
         // 保存できなくても表示には影響しない
       }
+
+      window.dispatchEvent(new CustomEvent("kalender-tab", { detail: name }));
     }
 
     tabButtons.forEach(button => {
@@ -2183,6 +2371,431 @@
     });
 
     // =========================================================
+    // 家計簿のグラフ（SVGを手で描く）
+    // =========================================================
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    function svgEl(tag, attrs = {}, text) {
+      const el = document.createElementNS(SVG_NS, tag);
+      Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    // 目盛りに使う、きりのいい最大値と間隔（だいたい4目盛り）
+    function niceScale(maxValue) {
+      if (!(maxValue > 0)) return { max: 1000, step: 250 };
+      const raw = maxValue / 4;
+      const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+      const norm = raw / magnitude;
+      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * magnitude;
+      return { max: Math.ceil(maxValue / step) * step, step };
+    }
+
+    // 軸用の短い金額（1万以上は「万」）
+    function compactYen(value) {
+      if (value >= 10000) {
+        const man = value / 10000;
+        return "¥" + (Number.isInteger(man) ? man : man.toFixed(1).replace(/\.0$/, "")) + "万";
+      }
+      return yen(value);
+    }
+
+    function monthLabel(month) {
+      return `${Number(month.slice(5, 7))}月`;
+    }
+
+    function addMonths(month, diff) {
+      const [y, m] = month.split("-").map(Number);
+      const date = new Date(y, m - 1 + diff, 1);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    // ツールチップ（グラフの中に収まるように置く）
+    function showTooltip(container, rows, title, anchorX, anchorY) {
+      let tip = container.querySelector(".chart-tooltip");
+      if (!tip) {
+        tip = makeEl("div", "chart-tooltip");
+        tip.setAttribute("role", "status");
+        container.appendChild(tip);
+      }
+
+      tip.replaceChildren(makeEl("div", "tt-title", title));
+      rows.forEach(({ label, value, color }) => {
+        const row = makeEl("div", "tt-row");
+        if (color) {
+          const key = makeEl("span", "tt-key");
+          key.style.background = color;
+          row.appendChild(key);
+        }
+        row.append(makeEl("b", "", value), document.createTextNode(label));
+        tip.appendChild(row);
+      });
+
+      tip.style.visibility = "hidden";
+      tip.style.display = "block";
+      const width = tip.offsetWidth;
+      const height = tip.offsetHeight;
+      const maxLeft = container.clientWidth - width;
+      let left = anchorX + 12;
+      if (left > maxLeft) left = anchorX - width - 12;
+      tip.style.left = Math.max(0, Math.min(maxLeft, left)) + "px";
+      tip.style.top = Math.max(0, anchorY - height / 2) + "px";
+      tip.style.visibility = "visible";
+    }
+
+    function hideTooltip(container) {
+      const tip = container.querySelector(".chart-tooltip");
+      if (tip) tip.style.display = "none";
+    }
+
+    function chartWidth(container) {
+      return container.clientWidth || Math.min(564, window.innerWidth - 68);
+    }
+
+    // ---- 今月の支出ペース（累計の折れ線） ----
+    function renderPaceChart() {
+      const container = document.getElementById("paceChart");
+      const note = document.getElementById("paceNote");
+      container.replaceChildren();
+      note.replaceChildren();
+
+      const date = dateInput.value;
+      const month = date.slice(0, 7);
+      const today = localDateString();
+      const selected = parseDate(date);
+      const lastDay = new Date(selected.getFullYear(), selected.getMonth() + 1, 0).getDate();
+
+      document.getElementById("paceHeading").textContent =
+        `📈 ${month === today.slice(0, 7) ? "今月" : monthLabel(month)}の支出ペース`;
+
+      if (month > today.slice(0, 7)) {
+        container.appendChild(makeEl("p", "empty", "まだ始まっていない月です。"));
+        return;
+      }
+
+      // 日ごとの支出と累計
+      const daily = new Array(lastDay + 1).fill(0);
+      money.forEach(item => {
+        if (item.type === "支出" && item.date.slice(0, 7) === month) {
+          daily[Number(item.date.slice(8, 10))] += item.amount;
+        }
+      });
+      const cumulative = [0];
+      for (let d = 1; d <= lastDay; d++) cumulative[d] = cumulative[d - 1] + daily[d];
+
+      const isCurrent = month === today.slice(0, 7);
+      const lastDrawn = isCurrent ? Number(today.slice(8, 10)) : lastDay;
+      const spent = cumulative[lastDrawn];
+      const pace = d => (monthlyBudget * d) / lastDay;
+
+      // ひとことまとめ（ペースより多いか少ないか）
+      if (monthlyBudget > 0) {
+        const diff = Math.round(spent - pace(lastDrawn));
+        note.append(
+          document.createTextNode(isCurrent ? "今日までの支出 " : "この月の支出 "),
+          makeEl("b", "", yen(spent)),
+          makeEl(
+            "span",
+            "chart-verdict",
+            diff > 0
+              ? `⚠️ 予算ペースより ${yen(diff)} 多め`
+              : `✅ 予算ペースより ${yen(-diff)} 少なめ`
+          )
+        );
+      } else {
+        note.append(
+          document.createTextNode(isCurrent ? "今日までの支出 " : "この月の支出 "),
+          makeEl("b", "", yen(spent)),
+          makeEl("span", "chart-verdict muted", "予算を決めると、ペースの目安が出ます")
+        );
+      }
+
+      if (spent === 0 && monthlyBudget === 0) {
+        container.appendChild(makeEl("p", "empty", "この月の支出はまだありません。"));
+        return;
+      }
+
+      // 大きさと目盛り
+      const width = chartWidth(container);
+      const height = 190;
+      const m = { top: 14, right: 16, bottom: 24, left: 46 };
+      const plotW = width - m.left - m.right;
+      const plotH = height - m.top - m.bottom;
+      const { max, step } = niceScale(Math.max(spent, monthlyBudget));
+      const x = d => m.left + ((d - 1) / (lastDay - 1)) * plotW;
+      const y = v => m.top + plotH - (v / max) * plotH;
+
+      const svg = svgEl("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        height,
+        tabindex: "0",
+        role: "img",
+        "aria-label": `${monthLabel(month)}の支出の累計。${lastDrawn}日までで${yen(spent)}` +
+          (monthlyBudget > 0 ? `。予算は${yen(monthlyBudget)}` : "")
+      });
+
+      // 横の目盛り線と金額
+      for (let v = 0; v <= max + 0.5; v += step) {
+        svg.appendChild(svgEl("line", {
+          x1: m.left, x2: width - m.right, y1: y(v), y2: y(v),
+          stroke: v === 0 ? "var(--chart-axis)" : "var(--chart-grid)", "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("text", { x: m.left - 6, y: y(v) + 4, "text-anchor": "end" }, compactYen(v)));
+      }
+
+      // 日付の目盛り
+      [1, 10, 20, lastDay].forEach(d => {
+        svg.appendChild(svgEl("text", {
+          x: x(d), y: height - 6,
+          "text-anchor": d === 1 ? "start" : d === lastDay ? "end" : "middle"
+        }, `${Number(month.slice(5, 7))}/${d}`));
+      });
+
+      // 予算ペース（月末に予算ちょうどになる線）
+      if (monthlyBudget > 0) {
+        svg.appendChild(svgEl("line", {
+          x1: x(1), y1: y(pace(1)), x2: x(lastDay), y2: y(monthlyBudget),
+          stroke: "var(--chart-ref)", "stroke-width": 1.5, "stroke-linecap": "round"
+        }));
+        svg.appendChild(svgEl("text", {
+          x: x(lastDay), y: y(monthlyBudget) - 6, "text-anchor": "end"
+        }, `予算 ${compactYen(monthlyBudget)}`));
+      }
+
+      // 累計の線と、うすい面
+      const points = [];
+      for (let d = 1; d <= lastDrawn; d++) points.push([x(d), y(cumulative[d])]);
+      const linePath = points.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
+
+      if (points.length > 1) {
+        svg.appendChild(svgEl("path", {
+          d: `${linePath}L${points.at(-1)[0].toFixed(1)},${y(0)}L${points[0][0].toFixed(1)},${y(0)}Z`,
+          fill: "var(--chart-line)", "fill-opacity": 0.1
+        }));
+      }
+      svg.appendChild(svgEl("path", {
+        d: linePath, fill: "none", stroke: "var(--chart-line)",
+        "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"
+      }));
+
+      // 最後の点（金額は上のまとめに大きく出している）
+      const [endX, endY] = points.at(-1);
+      svg.appendChild(svgEl("circle", {
+        cx: endX, cy: endY, r: 4, fill: "var(--chart-line)", stroke: "var(--chart-surface)", "stroke-width": 2
+      }));
+      // なぞると、その日の数字を出す
+      const crosshair = svgEl("line", {
+        y1: m.top, y2: m.top + plotH, stroke: "var(--chart-axis)", "stroke-width": 1, visibility: "hidden"
+      });
+      const focusDot = svgEl("circle", {
+        r: 4, fill: "var(--chart-line)", stroke: "var(--chart-surface)", "stroke-width": 2, visibility: "hidden"
+      });
+      svg.append(crosshair, focusDot);
+
+      let activeDay = null;
+      const showDay = d => {
+        activeDay = Math.max(1, Math.min(lastDrawn, d));
+        const px = x(activeDay);
+        const py = y(cumulative[activeDay]);
+        crosshair.setAttribute("x1", px);
+        crosshair.setAttribute("x2", px);
+        crosshair.setAttribute("visibility", "visible");
+        focusDot.setAttribute("cx", px);
+        focusDot.setAttribute("cy", py);
+        focusDot.setAttribute("visibility", "visible");
+
+        const rows = [
+          { label: "累計", value: yen(cumulative[activeDay]), color: "var(--chart-line)" },
+          { label: "この日", value: yen(daily[activeDay]) }
+        ];
+        if (monthlyBudget > 0) {
+          rows.push({ label: "予算ペース", value: yen(Math.round(pace(activeDay))), color: "var(--chart-ref)" });
+        }
+        const scale = container.clientWidth / width || 1;
+        showTooltip(container, rows, formatDateLabel(`${month}-${String(activeDay).padStart(2, "0")}`), px * scale, py * scale);
+      };
+      const hide = () => {
+        activeDay = null;
+        crosshair.setAttribute("visibility", "hidden");
+        focusDot.setAttribute("visibility", "hidden");
+        hideTooltip(container);
+      };
+
+      const hit = svgEl("rect", {
+        x: m.left, y: m.top, width: plotW, height: plotH, fill: "transparent"
+      });
+      svg.appendChild(hit);
+
+      svg.addEventListener("pointermove", event => {
+        const rect = svg.getBoundingClientRect();
+        const px = ((event.clientX - rect.left) / rect.width) * width;
+        showDay(Math.round(((px - m.left) / plotW) * (lastDay - 1)) + 1);
+      });
+      svg.addEventListener("pointerleave", hide);
+      svg.addEventListener("focus", () => showDay(lastDrawn));
+      svg.addEventListener("blur", hide);
+      svg.addEventListener("keydown", event => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          showDay((activeDay ?? lastDrawn) + (event.key === "ArrowLeft" ? -1 : 1));
+        }
+      });
+
+      container.appendChild(svg);
+    }
+
+    // ---- 月ごとの収入と支出（6か月の棒グラフ） ----
+    function columnPath(x, y, w, h) {
+      if (h <= 0) return "";
+      const r = Math.min(4, h, w / 2);
+      return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+    }
+
+    function renderMonthlyChart() {
+      const container = document.getElementById("monthlyChart");
+      const table = document.getElementById("monthlyTable");
+      container.replaceChildren();
+      table.replaceChildren();
+
+      const selectedMonth = dateInput.value.slice(0, 7);
+      const months = [];
+      for (let i = 5; i >= 0; i--) months.push(addMonths(selectedMonth, -i));
+
+      const data = months.map(month => {
+        const items = money.filter(item => item.date.slice(0, 7) === month);
+        const sum = type => items.filter(item => item.type === type).reduce((s, item) => s + item.amount, 0);
+        return { month, income: sum("収入"), expense: sum("支出") };
+      });
+
+      // 表（同じ数字を文字でも）
+      data.forEach(row => {
+        const tr = document.createElement("tr");
+        const balance = row.income - row.expense;
+        [
+          `${row.month.slice(0, 4)}年${monthLabel(row.month)}`,
+          yen(row.income),
+          yen(row.expense),
+          (balance < 0 ? "-" : "") + yen(Math.abs(balance))
+        ].forEach(text => tr.appendChild(makeEl("td", "", text)));
+        table.appendChild(tr);
+      });
+
+      const width = chartWidth(container);
+      const height = 190;
+      const m = { top: 12, right: 8, bottom: 24, left: 46 };
+      const plotW = width - m.left - m.right;
+      const plotH = height - m.top - m.bottom;
+      const { max, step } = niceScale(Math.max(...data.map(d => Math.max(d.income, d.expense))));
+      const y = v => m.top + plotH - (v / max) * plotH;
+      const band = plotW / months.length;
+      const barW = Math.min(24, (band * 0.7 - 2) / 2);
+
+      const svg = svgEl("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        height,
+        tabindex: "0",
+        role: "img",
+        "aria-label": "月ごとの収入と支出。" +
+          data.map(d => `${monthLabel(d.month)}は収入${yen(d.income)}、支出${yen(d.expense)}`).join("。")
+      });
+
+      for (let v = 0; v <= max + 0.5; v += step) {
+        svg.appendChild(svgEl("line", {
+          x1: m.left, x2: width - m.right, y1: y(v), y2: y(v),
+          stroke: v === 0 ? "var(--chart-axis)" : "var(--chart-grid)", "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("text", { x: m.left - 6, y: y(v) + 4, "text-anchor": "end" }, compactYen(v)));
+      }
+
+      const groups = data.map((d, i) => {
+        const center = m.left + band * i + band / 2;
+        const group = svgEl("g");
+
+        [["income", -1, "var(--chart-income)"], ["expense", 1, "var(--chart-expense)"]].forEach(([key, side, color]) => {
+          const h = (d[key] / max) * plotH;
+          const bx = side < 0 ? center - 1 - barW : center + 1; // 2px のすき間
+          const path = columnPath(bx, y(d[key]), barW, h);
+          if (path) group.appendChild(svgEl("path", { d: path, fill: color }));
+        });
+
+        svg.appendChild(svgEl("text", {
+          x: center, y: height - 6, "text-anchor": "middle",
+          class: d.month === selectedMonth ? "chart-current" : ""
+        }, monthLabel(d.month)));
+
+        svg.appendChild(group);
+        return { ...d, center, group };
+      });
+
+      // なぞる・タップ
+      let active = null;
+      const showMonth = index => {
+        active = Math.max(0, Math.min(groups.length - 1, index));
+        groups.forEach((g, i) => g.group.setAttribute("opacity", i === active ? 1 : 0.4));
+        const g = groups[active];
+        const balance = g.income - g.expense;
+        const scale = container.clientWidth / width || 1;
+        showTooltip(container, [
+          { label: "収入", value: yen(g.income), color: "var(--chart-income)" },
+          { label: "支出", value: yen(g.expense), color: "var(--chart-expense)" },
+          { label: "差額", value: (balance < 0 ? "-" : "+") + yen(Math.abs(balance)) }
+        ], `${g.month.slice(0, 4)}年${monthLabel(g.month)}`, g.center * scale, (m.top + plotH / 2) * scale);
+      };
+      const hide = () => {
+        active = null;
+        groups.forEach(g => g.group.setAttribute("opacity", 1));
+        hideTooltip(container);
+      };
+      const indexAt = event => {
+        const rect = svg.getBoundingClientRect();
+        const px = ((event.clientX - rect.left) / rect.width) * width;
+        return Math.floor((px - m.left) / band);
+      };
+
+      svg.appendChild(svgEl("rect", { x: m.left, y: m.top, width: plotW, height: plotH + m.bottom, fill: "transparent" }));
+      svg.addEventListener("pointermove", event => showMonth(indexAt(event)));
+      svg.addEventListener("pointerleave", hide);
+      svg.addEventListener("click", event => {
+        const index = indexAt(event);
+        if (index < 0 || index >= groups.length) return;
+        // その月を表示（同じ日がなければ月末）
+        const month = groups[index].month;
+        const [yy, mm] = month.split("-").map(Number);
+        const day = Math.min(Number(dateInput.value.slice(8, 10)), new Date(yy, mm, 0).getDate());
+        dateInput.value = `${month}-${String(day).padStart(2, "0")}`;
+        render();
+      });
+      svg.addEventListener("focus", () => showMonth(groups.length - 1));
+      svg.addEventListener("blur", hide);
+      svg.addEventListener("keydown", event => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          showMonth((active ?? groups.length - 1) + (event.key === "ArrowLeft" ? -1 : 1));
+        }
+      });
+
+      container.appendChild(svg);
+    }
+
+    function renderMoneyCharts() {
+      renderPaceChart();
+      renderMonthlyChart();
+    }
+
+    // 画面の幅が変わったら描き直す
+    let chartResizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(chartResizeTimer);
+      chartResizeTimer = setTimeout(renderMoneyCharts, 150);
+    });
+
+    // 家計簿タブを開いたとき（隠れている間は幅が測れないので）
+    window.addEventListener("kalender-tab", event => {
+      if (event.detail === "money") renderMoneyCharts();
+    });
+
+    // =========================================================
     // Appleのカレンダー（見るだけ）
     // =========================================================
     // 読み込んだ予定は端末ごとに控えておく（オフラインでも見られるように）
@@ -2388,6 +3001,7 @@
       renderTimetable();
       renderAttendanceRates();
       renderMoney();
+      renderMoneyCharts();
       renderAppleSettings();
 
       // 予定を見ている日がAppleの読み込み範囲の外なら、読み込み直す
