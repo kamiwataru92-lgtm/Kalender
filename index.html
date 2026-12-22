@@ -637,6 +637,98 @@
       margin-top: 10px;
     }
 
+    /* ---- 扶養の管理 ---- */
+    .next-wall {
+      background: #f5f7ff;
+      border-radius: 9px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .next-wall span {
+      display: block;
+      font-size: 13px;
+      color: #687386;
+    }
+
+    .next-wall strong {
+      display: block;
+      font-size: 22px;
+      margin-top: 2px;
+    }
+
+    .next-wall.over strong {
+      color: #b42318;
+    }
+
+    .check-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      margin: 4px 0;
+    }
+
+    .check-line input {
+      width: auto;
+      margin: 0;
+    }
+
+    .wall-group-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #687386;
+      margin: 14px 0 0;
+    }
+
+    .wall-item {
+      padding: 10px 0;
+      border-bottom: 1px solid #eef1f6;
+    }
+
+    .wall-item:last-child {
+      border-bottom: none;
+    }
+
+    .wall-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .wall-left {
+      font-weight: bold;
+      white-space: nowrap;
+      color: #157347;
+    }
+
+    .wall-item.passed .wall-left {
+      color: #b42318;
+    }
+
+    .wall-item .progress {
+      margin: 6px 0 4px;
+    }
+
+    .wall-note {
+      font-size: 12px;
+      color: #687386;
+      margin: 0;
+    }
+
+    .source-list {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .source-list li {
+      margin-bottom: 6px;
+      overflow-wrap: anywhere;
+    }
+
     /* ---- 家計簿のグラフ ---- */
     :root {
       --chart-surface: #ffffff;
@@ -1541,6 +1633,104 @@
       </section>
     </div>
 
+    <!-- ===== 扶養 ===== -->
+    <div class="tab-panel" data-tab="fuyou">
+      <section class="summary">
+        <h2 id="fuyouHeading">💼 今年のバイト代</h2>
+        <p class="muted" id="fuyouYearNote" style="margin-top:0"></p>
+
+        <div class="next-wall" id="nextWall">
+          <span id="nextWallLabel"></span>
+          <strong id="nextWallAmount"></strong>
+        </div>
+
+        <div class="money-totals">
+          <div><span>額面の合計</span><strong id="fuyouGross">¥0</strong></div>
+          <div><span>交通費</span><strong id="fuyouCommute">¥0</strong></div>
+          <div><span>月の平均</span><strong id="fuyouAverage">¥0</strong></div>
+        </div>
+
+        <p class="muted" id="fuyouPace"></p>
+        <p class="muted" id="fuyouParentDeduction"></p>
+
+        <label class="check-line">
+          <input type="checkbox" id="fuyouAge1922">
+          今年の12月31日に19〜22歳
+        </label>
+      </section>
+
+      <section class="summary">
+        <h2>🧱 年収の壁まで</h2>
+        <div id="fuyouWalls"></div>
+        <details class="chart-table">
+          <summary>基準の出典と注意</summary>
+          <p class="muted">
+            税金の壁は「1〜12月に支払われた額面（交通費を除く）」で見ます。12月に働いた分が1月に振り込まれたら、翌年の分です。
+            健康保険の扶養は、交通費も含めた「これから1年間の見込み額」で判断されます。
+            この画面の数字は、バイト代のほかに収入がない場合の目安です。
+          </p>
+          <ul class="source-list">
+            <li><a href="https://www.nta.go.jp/publication/pamph/koho/kurashi/html/02_2.htm" target="_blank" rel="noopener">国税庁「パート収入に関する税金」</a>（178万円・119万円・扶養控除の62万円）</li>
+            <li><a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1177.htm" target="_blank" rel="noopener">国税庁「特定親族特別控除」</a>（19〜22歳の控除額の表）</li>
+            <li><a href="https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/102.pdf" target="_blank" rel="noopener">国税庁「令和8年分 年末調整のしかた」変わった点</a>（給与所得控除74万円・136万円・197万円）</li>
+            <li><a href="https://www.nenkin.go.jp/oshirase/taisetu/2025/202508/0819.html" target="_blank" rel="noopener">日本年金機構「19歳以上23歳未満の被扶養者認定」</a>（150万円未満）</li>
+          </ul>
+        </details>
+      </section>
+
+      <section class="summary">
+        <h2>📅 月ごとの額面</h2>
+        <div id="fuyouMonthly"></div>
+      </section>
+
+      <section class="summary">
+        <h2 id="fuyouListHeading">🧾 記録</h2>
+        <div id="fuyouList"></div>
+      </section>
+
+      <section class="editor">
+        <h2>バイト代を記録</h2>
+
+        <form id="fuyouForm">
+          <label for="fuyouDate">給料日（振り込まれた日）</label>
+          <input id="fuyouDate" type="date" required>
+
+          <div class="row">
+            <div>
+              <label for="fuyouAmount">額面（円）</label>
+              <input
+                id="fuyouAmount"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                placeholder="例：85000"
+                required
+              >
+            </div>
+            <div>
+              <label for="fuyouCommuteInput">交通費（任意）</label>
+              <input
+                id="fuyouCommuteInput"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                placeholder="例：4000"
+              >
+            </div>
+          </div>
+          <p class="muted" style="margin:-8px 0 12px">額面は、税金などが引かれる前の金額です（交通費は含めません）。給与明細の「総支給額」から交通費を引いた額になります。</p>
+
+          <label for="fuyouPlace">勤務先メモ（任意）</label>
+          <input id="fuyouPlace" type="text" maxlength="40" placeholder="例：カフェ" list="fuyouPlaces">
+          <datalist id="fuyouPlaces"></datalist>
+
+          <button class="primary" type="submit">記録する</button>
+        </form>
+      </section>
+    </div>
+
     <footer>Kalender · 生活管理</footer>
   </main>
 
@@ -1550,6 +1740,7 @@
     <button type="button" data-tab="classes"><span class="tab-icon">🎓</span>授業</button>
     <button type="button" data-tab="money"><span class="tab-icon">💴</span>家計簿</button>
     <button type="button" data-tab="health"><span class="tab-icon">🩺</span>健康</button>
+    <button type="button" data-tab="fuyou"><span class="tab-icon">💼</span>扶養</button>
   </nav>
 
   <script>
@@ -1694,6 +1885,8 @@
     const weightGoalStorageKey = "kalender-weight-goal-v1";
     const mealsStorageKey = "kalender-meals-v1";
     const nutritionGoalStorageKey = "kalender-nutrition-goal-v1";
+    const fuyouStorageKey = "kalender-fuyou-v1";
+    const fuyouSettingsStorageKey = "kalender-fuyou-settings-v1";
 
     const defaultLessons = [
       { id: 1, name: "国際経済学", day: "", period: "" },
@@ -1715,10 +1908,13 @@
       healthStorageKey,
       weightGoalStorageKey,
       mealsStorageKey,
-      nutritionGoalStorageKey
+      nutritionGoalStorageKey,
+      fuyouStorageKey,
+      fuyouSettingsStorageKey
     ];
 
     let lessons, events, todos, habits, habitLog, money, monthlyBudget, appleCalendars, health, weightGoal, meals, nutritionGoal;
+    let fuyouRecords, fuyouSettings;
 
     // localStorage から全データを読み直す
     function loadState() {
@@ -1753,6 +1949,14 @@
       if (!Array.isArray(habits)) habits = [];
       if (!Array.isArray(money)) money = [];
       if (typeof habitLog !== "object" || Array.isArray(habitLog)) habitLog = {};
+
+      fuyouRecords = loadJSON(fuyouStorageKey, []); // [{ id, date, amount, commute, place }]
+      if (!Array.isArray(fuyouRecords)) fuyouRecords = [];
+      fuyouSettings = loadJSON(fuyouSettingsStorageKey, {}); // { age1922: true }
+      if (typeof fuyouSettings !== "object" || Array.isArray(fuyouSettings) || !fuyouSettings) {
+        fuyouSettings = {};
+      }
+      if (typeof fuyouSettings.age1922 !== "boolean") fuyouSettings.age1922 = true;
     }
 
     loadState();
@@ -4034,6 +4238,313 @@
     });
 
     // =========================================================
+    // 扶養の管理（バイト代と年収の壁）
+    // 基準は令和8年分（2026年）の制度。出典は画面の「基準の出典と注意」に記載
+    // =========================================================
+    const MAN = 10000;
+    const FUYOU_RULE_YEAR = 2026;
+
+    // 給与所得の目安（給与収入220万円未満なら、給与所得控除は74万円）
+    function salaryIncomeOf(gross) {
+      return Math.max(0, gross - 74 * MAN);
+    }
+
+    // 19〜22歳の子について、親が受けられる控除額（円）
+    // 合計所得62万円以下は特定扶養控除63万円、それを超えると特定親族特別控除
+    function parentDeductionFor1922(gross) {
+      const income = salaryIncomeOf(gross);
+      const table = [
+        [62, 63], [85, 63], [90, 61], [95, 51], [100, 41],
+        [105, 31], [110, 21], [115, 11], [120, 6], [123, 3]
+      ];
+      for (const [limit, deduction] of table) {
+        if (income <= limit * MAN) return deduction * MAN;
+      }
+      return 0;
+    }
+
+    function fuyouWalls(age1922) {
+      const socialLimit = (age1922 ? 150 : 130) * MAN;
+      const walls = [
+        {
+          kind: "tax",
+          limit: 119 * MAN,
+          rule: "以下",
+          title: "自分の住民税（所得割）",
+          note: "超えると、翌年度の住民税（所得割）がかかります。均等割は市区町村によって、もっと低い収入からかかります。"
+        },
+        {
+          kind: "tax",
+          limit: 136 * MAN,
+          rule: "以下",
+          title: age1922 ? "親の特定扶養控除（63万円）" : "親の扶養控除",
+          note: age1922
+            ? "超えても159万円までは「特定親族特別控除」で、親の控除は同じ63万円です。"
+            : "超えると、親は扶養控除を受けられなくなります。"
+        },
+        age1922 && {
+          kind: "tax",
+          limit: 159 * MAN,
+          rule: "以下",
+          title: "親の控除が63万円のまま",
+          note: "超えると親の控除が少しずつ減り、197万円を超えるとなくなります。"
+        },
+        {
+          kind: "tax",
+          limit: 178 * MAN,
+          rule: "以下",
+          title: "自分の所得税",
+          note: "超えると、自分に所得税がかかります。"
+        },
+        {
+          kind: "social",
+          limit: socialLimit,
+          rule: "未満",
+          title: "親の健康保険の扶養",
+          note: `交通費も含めた1年間の見込み額で判断されます。月にならすと約${(socialLimit / 12 / MAN).toFixed(1)}万円です。`
+        }
+      ];
+      return walls.filter(Boolean);
+    }
+
+    // その壁を超えたか / あといくらか
+    function wallStatus(wall, basis) {
+      const passed = wall.rule === "未満" ? basis >= wall.limit : basis > wall.limit;
+      return { passed, left: wall.limit - basis };
+    }
+
+    const fuyouForm = document.getElementById("fuyouForm");
+    const fuyouDateInput = document.getElementById("fuyouDate");
+    const fuyouAmountInput = document.getElementById("fuyouAmount");
+    const fuyouCommuteInput = document.getElementById("fuyouCommuteInput");
+    const fuyouPlaceInput = document.getElementById("fuyouPlace");
+    const fuyouAgeInput = document.getElementById("fuyouAge1922");
+    let fuyouDateTouched = false;
+
+    function saveFuyou() {
+      saveJSON(fuyouStorageKey, fuyouRecords);
+    }
+
+    function renderFuyou() {
+      const date = dateInput.value;
+      const year = Number(date.slice(0, 4));
+      const age1922 = fuyouSettings.age1922;
+
+      // 記録フォームの日付は、自分で変えていなければ上の日付に合わせる
+      if (!fuyouDateTouched && document.activeElement !== fuyouDateInput) {
+        fuyouDateInput.value = date;
+      }
+      fuyouAgeInput.checked = age1922;
+
+      document.getElementById("fuyouHeading").textContent = `💼 ${year}年のバイト代`;
+      document.getElementById("fuyouYearNote").textContent = year === FUYOU_RULE_YEAR
+        ? "1〜12月に振り込まれた分の合計です。"
+        : `壁の金額は${FUYOU_RULE_YEAR}年（令和8年分）の制度です。${year}年はちがう場合があります。`;
+
+      const yearItems = fuyouRecords.filter(item => String(item.date).slice(0, 4) === String(year));
+      const gross = yearItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const commute = yearItems.reduce((sum, item) => sum + (Number(item.commute) || 0), 0);
+      const social = gross + commute;
+
+      document.getElementById("fuyouGross").textContent = yen(gross);
+      document.getElementById("fuyouCommute").textContent = yen(commute);
+
+      // 月ごと
+      const byMonth = Array.from({ length: 12 }, () => 0);
+      yearItems.forEach(item => {
+        const m = Number(String(item.date).slice(5, 7)) - 1;
+        if (m >= 0 && m < 12) byMonth[m] += Number(item.amount) || 0;
+      });
+
+      // 平均とペース（今年なら今月まで、過去の年は12か月で割る）
+      const today = localDateString();
+      const thisYear = Number(today.slice(0, 4));
+      const monthsSoFar = year === thisYear ? Number(today.slice(5, 7)) : (year < thisYear ? 12 : 0);
+      const average = monthsSoFar > 0 ? gross / monthsSoFar : 0;
+      document.getElementById("fuyouAverage").textContent = yen(average);
+
+      const paceEl = document.getElementById("fuyouPace");
+      if (year === thisYear && gross > 0 && monthsSoFar < 12) {
+        const projected = Math.round(average * 12);
+        paceEl.textContent = `今のペースだと、年間の額面は約${yen(projected)}です。`;
+        paceEl.classList.remove("hidden");
+      } else {
+        paceEl.classList.add("hidden");
+      }
+
+      // 親の控除
+      const parentEl = document.getElementById("fuyouParentDeduction");
+      if (age1922) {
+        const deduction = parentDeductionFor1922(gross);
+        parentEl.textContent = deduction > 0
+          ? `今の額面だと、親が受けられる控除は${deduction / MAN}万円です（満額は63万円）。`
+          : "今の額面だと、親はあなたの分の控除を受けられません。";
+      } else {
+        parentEl.textContent = gross <= 136 * MAN
+          ? "今の額面なら、親の扶養控除の対象です。"
+          : "136万円を超えたので、親の扶養控除の対象から外れます。";
+      }
+
+      // 壁の一覧
+      const walls = fuyouWalls(age1922);
+      const wallsBox = document.getElementById("fuyouWalls");
+      wallsBox.replaceChildren();
+
+      [["tax", "税金（額面・交通費を除く）", gross], ["social", "健康保険（額面＋交通費）", social]]
+        .forEach(([kind, label, basis]) => {
+          wallsBox.appendChild(makeEl("p", "wall-group-title", label));
+          walls.filter(w => w.kind === kind).forEach(wall => {
+            const status = wallStatus(wall, basis);
+            const item = makeEl("div", "wall-item" + (status.passed ? " passed" : ""));
+            const head = makeEl("div", "wall-head");
+            head.append(
+              makeEl("span", "", `${wall.title}：${wall.limit / MAN}万円${wall.rule}`),
+              makeEl(
+                "span",
+                "wall-left",
+                status.passed ? `${yen(basis - wall.limit)} オーバー` : `あと ${yen(status.left)}`
+              )
+            );
+
+            const bar = makeEl("div", "progress" + (status.passed ? " over" : ""));
+            const fill = document.createElement("div");
+            fill.style.width = `${Math.min(100, (basis / wall.limit) * 100)}%`;
+            bar.appendChild(fill);
+
+            item.append(head, bar, makeEl("p", "wall-note", wall.note));
+            wallsBox.appendChild(item);
+          });
+        });
+
+      // 次の壁（まだ超えていない中でいちばん近いもの）
+      const nextBox = document.getElementById("nextWall");
+      const candidates = walls
+        .map(wall => {
+          const basis = wall.kind === "social" ? social : gross;
+          return { wall, basis, ...wallStatus(wall, basis) };
+        })
+        .filter(c => !c.passed)
+        .sort((a, b) => a.left - b.left);
+
+      if (candidates.length) {
+        const next = candidates[0];
+        document.getElementById("nextWallLabel").textContent =
+          `次の壁「${next.wall.title}」（${next.wall.limit / MAN}万円${next.wall.rule}）まで`;
+        document.getElementById("nextWallAmount").textContent = `あと ${yen(next.left)}`;
+        nextBox.classList.remove("over");
+      } else {
+        document.getElementById("nextWallLabel").textContent = "この画面の壁はすべて超えています";
+        document.getElementById("nextWallAmount").textContent = yen(gross);
+        nextBox.classList.add("over");
+      }
+
+      // 月ごとの表
+      const monthlyBox = document.getElementById("fuyouMonthly");
+      monthlyBox.replaceChildren();
+      const max = Math.max(...byMonth);
+      if (max === 0) {
+        monthlyBox.appendChild(makeEl("p", "empty", `${year}年のバイト代はまだ記録がありません。`));
+      } else {
+        byMonth.forEach((amount, i) => {
+          const row = makeEl("div", "category-row");
+          const bar = makeEl("div", "category-bar");
+          const fill = document.createElement("div");
+          fill.style.width = `${(amount / max) * 100}%`;
+          bar.appendChild(fill);
+          row.append(makeEl("span", "", `${i + 1}月`), bar, makeEl("span", "", yen(amount)));
+          monthlyBox.appendChild(row);
+        });
+      }
+
+      // 記録の一覧（新しい順）
+      document.getElementById("fuyouListHeading").textContent = `🧾 ${year}年の記録`;
+      const list = document.getElementById("fuyouList");
+      list.replaceChildren();
+
+      const sorted = [...yearItems].sort((a, b) =>
+        String(b.date).localeCompare(String(a.date)) || (Number(b.id) || 0) - (Number(a.id) || 0)
+      );
+      if (sorted.length === 0) {
+        list.appendChild(makeEl("p", "empty", "まだ記録がありません。下のフォームから追加できます。"));
+      }
+
+      sorted.forEach(item => {
+        const row = makeEl("div", "money-item");
+        const main = makeEl("div", "money-main", item.place || "バイト代");
+        const sub = `${formatDateLabel(item.date)} 支給` +
+          (Number(item.commute) > 0 ? `・交通費 ${yen(item.commute)}` : "");
+        main.appendChild(makeEl("span", "money-cat", sub));
+
+        const amount = makeEl("span", "money-amount income", yen(Number(item.amount) || 0));
+
+        const deleteButton = makeEl("button", "icon-button", "✕");
+        deleteButton.type = "button";
+        deleteButton.setAttribute("aria-label", "この記録を削除");
+        deleteButton.addEventListener("click", () => {
+          if (!confirm("この記録を削除しますか？")) return;
+          fuyouRecords = fuyouRecords.filter(r => r.id !== item.id);
+          saveFuyou();
+          render();
+        });
+
+        row.append(main, amount, deleteButton);
+        list.appendChild(row);
+      });
+
+      // 勤務先の候補
+      const places = [...new Set(fuyouRecords.map(r => r.place).filter(Boolean))];
+      document.getElementById("fuyouPlaces").replaceChildren(
+        ...places.map(place => {
+          const option = document.createElement("option");
+          option.value = place;
+          return option;
+        })
+      );
+    }
+
+    fuyouDateInput.addEventListener("change", () => {
+      fuyouDateTouched = true;
+    });
+
+    fuyouAgeInput.addEventListener("change", () => {
+      fuyouSettings = { ...fuyouSettings, age1922: fuyouAgeInput.checked };
+      saveJSON(fuyouSettingsStorageKey, fuyouSettings);
+      render();
+    });
+
+    fuyouForm.addEventListener("submit", event => {
+      event.preventDefault();
+
+      const amount = Math.round(Number(fuyouAmountInput.value));
+      if (!amount || amount <= 0) {
+        alert("額面を入力してください。");
+        return;
+      }
+      const commute = Math.max(0, Math.round(Number(fuyouCommuteInput.value) || 0));
+      const date = fuyouDateInput.value || dateInput.value;
+
+      fuyouRecords.push({
+        id: nextId(fuyouRecords),
+        date,
+        amount,
+        commute,
+        place: fuyouPlaceInput.value.trim()
+      });
+
+      saveFuyou();
+      fuyouAmountInput.value = "";
+      fuyouCommuteInput.value = "";
+      fuyouDateTouched = false;
+
+      // 別の年の分を記録したら、その年が見えるように上の日付を合わせる
+      if (date.slice(0, 4) !== dateInput.value.slice(0, 4)) {
+        dateInput.value = date;
+      }
+      render();
+    });
+
+
+    // =========================================================
     // 画面全体の更新
     // =========================================================
     function render() {
@@ -4048,6 +4559,7 @@
       renderMoneyCharts();
       renderHealth();
       renderNutrition();
+      renderFuyou();
       renderAppleSettings();
 
       // 予定を見ている日がAppleの読み込み範囲の外なら、読み込み直す
@@ -4124,6 +4636,7 @@
       // この端末に「意味のある」記録があるか（初期状態の授業だけなら false）
       hasLocalData() {
         if (todos.length || events.length || habits.length || money.length) return true;
+        if (fuyouRecords.length) return true;
       if (appleCalendars.length) return true;
         if (Object.keys(habitLog).length || monthlyBudget > 0) return true;
         if (Object.keys(getAllRecords()).length) return true;
