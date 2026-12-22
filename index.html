@@ -596,6 +596,47 @@
       flex: 1;
     }
 
+    .nutrient-row {
+      display: grid;
+      grid-template-columns: 72px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+      margin: 8px 0;
+    }
+
+    .nutrient-row .progress {
+      margin: 0;
+    }
+
+    .nutrient-row .nutrient-value {
+      white-space: nowrap;
+      color: #687386;
+    }
+
+    .nutrient-row .nutrient-value b {
+      color: #20283a;
+    }
+
+    #mealList {
+      margin-top: 12px;
+      border-top: 1px solid #eef1f6;
+    }
+
+    .nutrition-goal {
+      margin-top: 12px;
+    }
+
+    .nutrition-goal summary {
+      cursor: pointer;
+      color: #3659d9;
+      font-size: 14px;
+    }
+
+    .nutrition-goal form {
+      margin-top: 10px;
+    }
+
     /* ---- 家計簿のグラフ ---- */
     :root {
       --chart-surface: #ffffff;
@@ -1365,6 +1406,100 @@
       </section>
 
       <section class="summary">
+        <h2 id="nutritionHeading">🍽️ この日の栄養</h2>
+        <div id="nutritionTotals"></div>
+        <div id="mealList"></div>
+
+        <details class="nutrition-goal">
+          <summary>1日の目標を変える</summary>
+          <form id="nutritionGoalForm">
+            <div class="row">
+              <div>
+                <label for="goalKcal">カロリー（kcal）</label>
+                <input id="goalKcal" type="number" inputmode="numeric" min="0" step="any">
+              </div>
+              <div>
+                <label for="goalProtein">たんぱく質（g）</label>
+                <input id="goalProtein" type="number" inputmode="decimal" min="0" step="any">
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                <label for="goalFat">脂質（g）</label>
+                <input id="goalFat" type="number" inputmode="decimal" min="0" step="any">
+              </div>
+              <div>
+                <label for="goalCarbs">炭水化物（g）</label>
+                <input id="goalCarbs" type="number" inputmode="decimal" min="0" step="any">
+              </div>
+              <div>
+                <label for="goalSalt">塩分（g）</label>
+                <input id="goalSalt" type="number" inputmode="decimal" min="0" step="any">
+              </div>
+            </div>
+            <button class="primary" type="submit">目標を保存</button>
+          </form>
+          <p class="muted" style="margin:8px 0 0">最初の値は一般的な目安です。体格や運動量に合わせて変えてください。カロリー・脂質・塩分は目標を超えると赤くなります。</p>
+        </details>
+      </section>
+
+      <section class="editor">
+        <h2>食べたものを追加</h2>
+        <form id="mealForm">
+          <div class="row">
+            <div style="flex: 0 0 96px">
+              <label for="mealType">食事</label>
+              <select id="mealType">
+                <option>朝食</option>
+                <option>昼食</option>
+                <option>夕食</option>
+                <option>間食</option>
+              </select>
+            </div>
+            <div>
+              <label for="mealName">食べたもの</label>
+              <input id="mealName" type="text" maxlength="60" placeholder="例：カレーライス" list="mealSuggestions" required>
+              <datalist id="mealSuggestions"></datalist>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="mealKcal">カロリー（kcal）</label>
+              <input id="mealKcal" type="number" inputmode="numeric" min="0" step="any" placeholder="例：650">
+            </div>
+            <div>
+              <label for="mealProtein">たんぱく質（g）</label>
+              <input id="mealProtein" type="number" inputmode="decimal" min="0" step="any" placeholder="例：20">
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="mealFat">脂質（g）</label>
+              <input id="mealFat" type="number" inputmode="decimal" min="0" step="any">
+            </div>
+            <div>
+              <label for="mealCarbs">炭水化物（g）</label>
+              <input id="mealCarbs" type="number" inputmode="decimal" min="0" step="any">
+            </div>
+            <div>
+              <label for="mealSalt">塩分（g）</label>
+              <input id="mealSalt" type="number" inputmode="decimal" min="0" step="any">
+            </div>
+          </div>
+
+          <button class="primary" type="submit">追加</button>
+        </form>
+        <p class="muted" style="margin:10px 0 0">わかる数字だけでOK。前に記録したものと同じ名前を選ぶと、栄養が自動で入ります（パッケージの栄養成分表示が便利です）。</p>
+      </section>
+
+      <section class="summary">
+        <h2>📊 7日間のカロリー</h2>
+        <p class="chart-note" id="kcalNote"></p>
+        <div class="chart" id="kcalChart"></div>
+      </section>
+
+      <section class="summary">
         <h2>⚖️ 体重の変化</h2>
         <div class="range-switch" id="healthRange"></div>
         <p class="chart-note" id="weightNote"></p>
@@ -1557,6 +1692,8 @@
     const appleCalendarsStorageKey = "kalender-apple-calendars-v1";
     const healthStorageKey = "kalender-health-v1";
     const weightGoalStorageKey = "kalender-weight-goal-v1";
+    const mealsStorageKey = "kalender-meals-v1";
+    const nutritionGoalStorageKey = "kalender-nutrition-goal-v1";
 
     const defaultLessons = [
       { id: 1, name: "国際経済学", day: "", period: "" },
@@ -1576,10 +1713,12 @@
       budgetStorageKey,
       appleCalendarsStorageKey,
       healthStorageKey,
-      weightGoalStorageKey
+      weightGoalStorageKey,
+      mealsStorageKey,
+      nutritionGoalStorageKey
     ];
 
-    let lessons, events, todos, habits, habitLog, money, monthlyBudget, appleCalendars, health, weightGoal;
+    let lessons, events, todos, habits, habitLog, money, monthlyBudget, appleCalendars, health, weightGoal, meals, nutritionGoal;
 
     // localStorage から全データを読み直す
     function loadState() {
@@ -1604,6 +1743,10 @@
       health = loadJSON(healthStorageKey, {}); // { "2026-12-09": { weight, sys, dia, pulse } }
       if (typeof health !== "object" || Array.isArray(health)) health = {};
       weightGoal = Number(loadJSON(weightGoalStorageKey, 0)) || 0;
+      meals = loadJSON(mealsStorageKey, []); // [{ id, date, meal, name, kcal, protein, fat, carbs, salt }]
+      if (!Array.isArray(meals)) meals = [];
+      nutritionGoal = loadJSON(nutritionGoalStorageKey, {});
+      if (typeof nutritionGoal !== "object" || Array.isArray(nutritionGoal)) nutritionGoal = {};
 
       if (!Array.isArray(events)) events = [];
       if (!Array.isArray(todos)) todos = [];
@@ -1639,7 +1782,8 @@
         ["予定", `${dayEvents}件`, "events"],
         ["授業", `${dayLessons}コマ`, "classes"],
         ["支出", yen(daySpending), "money"],
-        ["体重", health[date]?.weight ? formatKg(health[date].weight) : "—", "health"]
+        ["体重", health[date]?.weight ? formatKg(health[date].weight) : "—", "health"],
+        ["カロリー", formatNutrient(nutritionTotals(mealsOn(date)).kcal, "kcal"), "health"]
       ];
 
       const root = document.getElementById("overviewChips");
@@ -3235,6 +3379,7 @@
       renderWeightChart(from, to);
       renderBpChart(from, to);
       renderHealthTable(from, to);
+      renderKcalChart();
     }
 
     const healthForm = document.getElementById("healthForm");
@@ -3358,6 +3503,341 @@
       render();
     });
 
+
+    // ---- 栄養（食べたもの） ----
+    const NUTRIENTS = [
+      // limit: 超えると赤くする
+      { key: "kcal", label: "カロリー", unit: "kcal", max: 5000, limit: true },
+      { key: "protein", label: "たんぱく質", unit: "g", max: 500, limit: false },
+      { key: "fat", label: "脂質", unit: "g", max: 500, limit: true },
+      { key: "carbs", label: "炭水化物", unit: "g", max: 1000, limit: false },
+      { key: "salt", label: "塩分", unit: "g", max: 50, limit: true }
+    ];
+    const DEFAULT_NUTRITION_GOAL = { kcal: 2000, protein: 60, fat: 55, carbs: 260, salt: 7 };
+    const MEAL_ORDER = ["朝食", "昼食", "夕食", "間食"];
+    let mealTypeDate = null;
+
+    const mealInputs = {
+      kcal: document.getElementById("mealKcal"),
+      protein: document.getElementById("mealProtein"),
+      fat: document.getElementById("mealFat"),
+      carbs: document.getElementById("mealCarbs"),
+      salt: document.getElementById("mealSalt")
+    };
+    const goalInputs = {
+      kcal: document.getElementById("goalKcal"),
+      protein: document.getElementById("goalProtein"),
+      fat: document.getElementById("goalFat"),
+      carbs: document.getElementById("goalCarbs"),
+      salt: document.getElementById("goalSalt")
+    };
+
+    function nutritionGoalValue(key) {
+      const value = Number(nutritionGoal?.[key]);
+      return value > 0 ? value : DEFAULT_NUTRITION_GOAL[key];
+    }
+
+    function formatNutrient(value, unit) {
+      const rounded = unit === "kcal" ? Math.round(value) : Math.round(value * 10) / 10;
+      return rounded.toLocaleString("ja-JP") + unit;
+    }
+
+    function mealsOn(date) {
+      return meals.filter(meal => meal.date === date);
+    }
+
+    function nutritionTotals(list) {
+      const totals = {};
+      NUTRIENTS.forEach(({ key }) => {
+        totals[key] = list.reduce((sum, meal) => sum + (Number(meal[key]) || 0), 0);
+      });
+      return totals;
+    }
+
+    function mealSummaryText(meal) {
+      const parts = [];
+      if (meal.kcal != null) parts.push(formatNutrient(meal.kcal, "kcal"));
+      [["protein", "P"], ["fat", "F"], ["carbs", "C"], ["salt", "塩"]].forEach(([key, short]) => {
+        if (meal[key] != null) parts.push(`${short} ${formatNutrient(meal[key], "g")}`);
+      });
+      return parts.join("・");
+    }
+
+    function renderNutrition() {
+      const date = dateInput.value;
+      const dayMeals = mealsOn(date);
+      const totals = nutritionTotals(dayMeals);
+
+      document.getElementById("nutritionHeading").textContent = `🍽️ ${formatDateLabel(date)}の栄養`;
+
+      // 合計と目標
+      const totalsBox = document.getElementById("nutritionTotals");
+      totalsBox.replaceChildren();
+      NUTRIENTS.forEach(({ key, label, unit, limit }) => {
+        const goal = nutritionGoalValue(key);
+        const row = makeEl("div", "nutrient-row");
+        const bar = makeEl("div", "progress");
+        const fill = document.createElement("div");
+        fill.style.width = `${Math.min(100, (totals[key] / goal) * 100)}%`;
+        bar.appendChild(fill);
+        bar.classList.toggle("over", limit && totals[key] > goal);
+
+        const value = makeEl("span", "nutrient-value");
+        value.append(makeEl("b", "", formatNutrient(totals[key], unit).replace(unit, "")), ` / ${formatNutrient(goal, unit)}`);
+        row.append(makeEl("span", "", label), bar, value);
+        totalsBox.appendChild(row);
+      });
+
+      // 食べたもの
+      const list = document.getElementById("mealList");
+      list.replaceChildren();
+      if (dayMeals.length === 0) {
+        list.appendChild(makeEl("p", "empty", "まだ記録がありません。下から追加できます。"));
+      }
+      dayMeals
+        .slice()
+        .sort((a, b) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal) || a.id - b.id)
+        .forEach(meal => {
+          const row = makeEl("div", "money-item");
+          const main = makeEl("div", "money-main", meal.name);
+          const detail = mealSummaryText(meal);
+          main.appendChild(makeEl("span", "money-cat", meal.meal + (detail ? `・${detail}` : "")));
+
+          const deleteButton = makeEl("button", "icon-button", "✕");
+          deleteButton.type = "button";
+          deleteButton.setAttribute("aria-label", `${meal.name}を削除`);
+          deleteButton.addEventListener("click", () => {
+            if (!confirm(`「${meal.name}」を削除しますか？`)) return;
+            meals = meals.filter(m => m.id !== meal.id);
+            saveJSON(mealsStorageKey, meals);
+            render();
+          });
+
+          row.append(main, deleteButton);
+          list.appendChild(row);
+        });
+
+      // 目標の入力欄
+      const goalForm = document.getElementById("nutritionGoalForm");
+      if (!goalForm.contains(document.activeElement)) {
+        Object.entries(goalInputs).forEach(([key, input]) => {
+          input.value = nutritionGoalValue(key);
+        });
+      }
+
+      // 前に食べたものの候補（新しい順）
+      const datalist = document.getElementById("mealSuggestions");
+      datalist.replaceChildren();
+      const seen = new Set();
+      meals
+        .slice()
+        .sort((a, b) => (b.date + String(b.id).padStart(8, "0")).localeCompare(a.date + String(a.id).padStart(8, "0")))
+        .forEach(meal => {
+          if (seen.has(meal.name) || seen.size >= 50) return;
+          seen.add(meal.name);
+          const option = document.createElement("option");
+          option.value = meal.name;
+          datalist.appendChild(option);
+        });
+
+      // 日付が変わったら、時間帯から食事の種類を選んでおく（今日だけ）
+      if (mealTypeDate !== date) {
+        mealTypeDate = date;
+        if (date === localDateString()) {
+          const hour = new Date().getHours();
+          document.getElementById("mealType").value =
+            hour < 10 ? "朝食" : hour < 15 ? "昼食" : hour < 17 ? "間食" : "夕食";
+        }
+      }
+    }
+
+    // 同じ名前の、いちばん新しい記録
+    function latestMealNamed(name) {
+      let found = null;
+      meals.forEach(meal => {
+        if (meal.name !== name) return;
+        if (!found || meal.date > found.date || (meal.date === found.date && meal.id > found.id)) found = meal;
+      });
+      return found;
+    }
+
+    document.getElementById("mealName").addEventListener("input", event => {
+      const previous = latestMealNamed(event.target.value.trim());
+      if (!previous) return;
+      const empty = Object.values(mealInputs).every(input => input.value === "");
+      if (!empty) return;
+      Object.entries(mealInputs).forEach(([key, input]) => {
+        input.value = previous[key] ?? "";
+      });
+    });
+
+    document.getElementById("mealForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const nameInput = document.getElementById("mealName");
+      const name = nameInput.value.trim();
+      if (!name) {
+        alert("食べたものを入力してください。");
+        return;
+      }
+
+      const meal = {
+        id: nextId(meals),
+        date: dateInput.value,
+        meal: document.getElementById("mealType").value,
+        name
+      };
+      for (const { key, label, unit, max } of NUTRIENTS) {
+        const value = readNumber(mealInputs[key]);
+        if (value === null) continue;
+        if (!(value >= 0 && value <= max)) {
+          alert(`${label}は 0〜${max}${unit} で入力してください。`);
+          return;
+        }
+        meal[key] = unit === "kcal" ? Math.round(value) : Math.round(value * 10) / 10;
+      }
+
+      meals.push(meal);
+      saveJSON(mealsStorageKey, meals);
+      nameInput.value = "";
+      Object.values(mealInputs).forEach(input => {
+        input.value = "";
+      });
+      nameInput.blur();
+      render();
+    });
+
+    document.getElementById("nutritionGoalForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const goal = {};
+      for (const { key, label, unit, max } of NUTRIENTS) {
+        const value = readNumber(goalInputs[key]);
+        if (value === null || value === 0) continue; // 空なら目安の値
+        if (!(value > 0 && value <= max)) {
+          alert(`${label}の目標は 0〜${max}${unit} で入力してください。`);
+          return;
+        }
+        goal[key] = unit === "kcal" ? Math.round(value) : Math.round(value * 10) / 10;
+      }
+      nutritionGoal = goal;
+      saveJSON(nutritionGoalStorageKey, nutritionGoal);
+      document.activeElement?.blur();
+      render();
+    });
+
+    // ---- 7日間のカロリー（棒グラフ） ----
+    function renderKcalChart() {
+      const container = document.getElementById("kcalChart");
+      const note = document.getElementById("kcalNote");
+      container.replaceChildren();
+      note.replaceChildren();
+
+      const to = dateInput.value;
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const date = addDays(to, -i);
+        const dayMeals = mealsOn(date);
+        days.push({ date, count: dayMeals.length, ...nutritionTotals(dayMeals) });
+      }
+      const goal = nutritionGoalValue("kcal");
+      const recorded = days.filter(day => day.count > 0);
+
+      if (recorded.length === 0) {
+        container.appendChild(makeEl("p", "empty", "この7日間の食事の記録はありません。"));
+        return;
+      }
+
+      const average = Math.round(recorded.reduce((sum, day) => sum + day.kcal, 0) / recorded.length);
+      note.append(
+        document.createTextNode(`記録した${recorded.length}日の平均 `),
+        makeEl("b", "", formatNutrient(average, "kcal")),
+        makeEl("span", "chart-verdict muted", `目標 ${formatNutrient(goal, "kcal")}`)
+      );
+
+      const width = chartWidth(container);
+      const height = 180;
+      const m = { top: 14, right: 12, bottom: 24, left: 44 };
+      const plotW = width - m.left - m.right;
+      const plotH = height - m.top - m.bottom;
+      const { max, step } = niceScale(Math.max(goal, ...days.map(day => day.kcal)));
+      const slot = plotW / days.length;
+      const barW = Math.min(24, slot * 0.6);
+      const y = v => m.top + plotH - (v / max) * plotH;
+
+      const svg = svgEl("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        height,
+        tabindex: "0",
+        role: "img",
+        "aria-label": `7日間のカロリー。平均${average}kcal、目標${goal}kcal`
+      });
+
+      for (let v = 0; v <= max + 0.5; v += step) {
+        svg.appendChild(svgEl("line", {
+          x1: m.left, x2: width - m.right, y1: y(v), y2: y(v),
+          stroke: v === 0 ? "var(--chart-axis)" : "var(--chart-grid)", "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("text", { x: m.left - 6, y: y(v) + 4, "text-anchor": "end" }, v.toLocaleString("ja-JP")));
+      }
+
+      const bars = days.map((day, i) => {
+        const cx = m.left + slot * (i + 0.5);
+        svg.appendChild(svgEl("text", {
+          x: cx, y: height - 6, "text-anchor": "middle",
+          class: day.date === to ? "chart-current" : ""
+        }, shortDate(day.date)));
+        const bar = svgEl("path", {
+          d: columnPath(cx - barW / 2, y(day.kcal), barW, y(0) - y(day.kcal)),
+          fill: "var(--chart-line)"
+        });
+        svg.appendChild(bar);
+        return { cx, bar };
+      });
+
+      // 目標の線
+      svg.appendChild(svgEl("line", {
+        x1: m.left, x2: width - m.right, y1: y(goal), y2: y(goal),
+        stroke: "var(--chart-ref)", "stroke-width": 1.5, "stroke-dasharray": "4 4"
+      }));
+
+      let active = null;
+      const show = index => {
+        active = Math.max(0, Math.min(days.length - 1, index));
+        bars.forEach(({ bar }, i) => bar.setAttribute("opacity", i === active ? 1 : 0.4));
+        const day = days[active];
+        const rows = [
+          { label: "カロリー", value: formatNutrient(day.kcal, "kcal"), color: "var(--chart-line)" },
+          { label: "たんぱく質", value: formatNutrient(day.protein, "g") },
+          { label: "脂質", value: formatNutrient(day.fat, "g") },
+          { label: "炭水化物", value: formatNutrient(day.carbs, "g") },
+          { label: "塩分", value: formatNutrient(day.salt, "g") }
+        ];
+        const ratio = container.clientWidth / width || 1;
+        showTooltip(container, rows, formatDateLabel(day.date), bars[active].cx * ratio, (m.top + plotH / 2) * ratio);
+      };
+      const hide = () => {
+        active = null;
+        bars.forEach(({ bar }) => bar.removeAttribute("opacity"));
+        hideTooltip(container);
+      };
+
+      svg.appendChild(svgEl("rect", { x: m.left, y: m.top, width: plotW, height: plotH, fill: "transparent" }));
+      svg.addEventListener("pointermove", event => {
+        const rect = svg.getBoundingClientRect();
+        const px = ((event.clientX - rect.left) / rect.width) * width;
+        show(Math.floor((px - m.left) / slot));
+      });
+      svg.addEventListener("pointerleave", hide);
+      svg.addEventListener("focus", () => show(days.length - 1));
+      svg.addEventListener("blur", hide);
+      svg.addEventListener("keydown", event => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          show((active ?? days.length - 1) + (event.key === "ArrowLeft" ? -1 : 1));
+        }
+      });
+
+      container.appendChild(svg);
+    }
 
     // =========================================================
     // Appleのカレンダー（見るだけ）
@@ -3567,6 +4047,7 @@
       renderMoney();
       renderMoneyCharts();
       renderHealth();
+      renderNutrition();
       renderAppleSettings();
 
       // 予定を見ている日がAppleの読み込み範囲の外なら、読み込み直す
