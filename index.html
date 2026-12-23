@@ -248,6 +248,38 @@
       font-weight: bold;
     }
 
+    /* ---- 勉強 ---- */
+    .study-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .study-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-top: 1px solid #e8ebf2;
+    }
+
+    .study-list span:first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .study-list span:last-child {
+      flex: none;
+    }
+
+    .study-link {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 10px 0;
+      color: #3659d9;
+      font-weight: bold;
+    }
+
     /* ---- 今日のまとめ ---- */
     .overview-title {
       font-size: 20px;
@@ -1268,6 +1300,27 @@
       </section>
     </div>
 
+    <!-- ===== 勉強（Pommo studio の記録を表示するだけ） ===== -->
+    <div class="tab-panel" data-tab="study">
+      <section class="summary">
+        <h2 id="studyHeading">⏱️ 今日の勉強</h2>
+        <p class="overview-title" id="studyTotal"></p>
+        <p class="muted" id="studyMessage"></p>
+        <ul class="study-list" id="studySubjects"></ul>
+      </section>
+
+      <section class="summary hidden" id="studySessionBox">
+        <h2>🧾 勉強の記録</h2>
+        <ul class="study-list" id="studySessions"></ul>
+      </section>
+
+      <section class="summary">
+        <h2>🍅 Pommo studio</h2>
+        <p class="muted">Pommo studio で勉強すると、時間がここに出ます。</p>
+        <a class="study-link" href="../Pommo-studio/">タイマーを開く</a>
+      </section>
+    </div>
+
     <!-- ===== 家計簿 ===== -->
     <div class="tab-panel" data-tab="money">
       <section class="summary">
@@ -1548,6 +1601,7 @@
     <button type="button" data-tab="life"><span class="tab-icon">🏠</span>生活</button>
     <button type="button" data-tab="events"><span class="tab-icon">📝</span>予定</button>
     <button type="button" data-tab="classes"><span class="tab-icon">🎓</span>授業</button>
+    <button type="button" data-tab="study"><span class="tab-icon">⏱️</span>勉強</button>
     <button type="button" data-tab="money"><span class="tab-icon">💴</span>家計簿</button>
     <button type="button" data-tab="health"><span class="tab-icon">🩺</span>健康</button>
   </nav>
@@ -4034,6 +4088,86 @@
     });
 
     // =========================================================
+    // 勉強：Pommo studio の記録（読むだけ）
+    //   ログイン中   … クラウドの users/{uid}/study（firebase-sync.js が渡す）
+    //   未ログイン   … 同じブラウザの Pommo studio の記録
+    // =========================================================
+    const pommoSessionsKey = "pommo-sessions-v1";
+    let cloudStudy = null; // { date, sessions } 未ログインなら null
+    let studyWatcher = null;
+    let studyWatchedDate = null;
+
+    function studySessionsOn(date) {
+      if (studyWatcher) return cloudStudy?.date === date ? cloudStudy.sessions : null;
+      const list = loadJSON(pommoSessionsKey, []);
+      return Array.isArray(list) ? list.filter(item => item && item.date === date) : [];
+    }
+
+    function formatStudyTime(seconds) {
+      const total = Math.floor(seconds / 60);
+      const hours = Math.floor(total / 60);
+      const minutes = total % 60;
+      if (!hours) return `${minutes}分`;
+      return minutes ? `${hours}時間${minutes}分` : `${hours}時間`;
+    }
+
+    function studyRow(label, seconds) {
+      const li = document.createElement("li");
+      li.append(makeEl("span", "", label), makeEl("span", "", formatStudyTime(seconds)));
+      return li;
+    }
+
+    function renderStudy() {
+      const date = dateInput.value;
+      const isToday = date === localDateString();
+
+      // 表示する日が変わったら、その日の記録を読み直す
+      if (studyWatcher && studyWatchedDate !== date) {
+        studyWatchedDate = date;
+        cloudStudy = null;
+        studyWatcher(date);
+      }
+
+      const loaded = studySessionsOn(date);
+      const failed = Boolean(studyWatcher && cloudStudy?.failed);
+      const sessions = (loaded || [])
+        .filter(item => Number(item.seconds) > 0)
+        .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      const total = sessions.reduce((sum, item) => sum + Number(item.seconds), 0);
+
+      const totals = {};
+      sessions.forEach(item => {
+        const name = item.subject || "科目なし";
+        totals[name] = (totals[name] || 0) + Number(item.seconds);
+      });
+
+      document.getElementById("studyHeading").textContent =
+        isToday ? "⏱️ 今日の勉強" : `⏱️ ${formatDateLabel(date)}の勉強`;
+      document.getElementById("studyTotal").textContent = loaded === null || failed ? "" : formatStudyTime(total);
+      document.getElementById("studyMessage").textContent =
+        loaded === null ? "読み込み中…" : failed ? "読み込めませんでした。ページを読み込み直してください。" : total ? "" : "この日の記録はありません。";
+
+      document.getElementById("studySubjects").replaceChildren(
+        ...Object.entries(totals)
+          .sort((a, b) => b[1] - a[1])
+          .map(([name, seconds]) => studyRow(name, seconds))
+      );
+
+      document.getElementById("studySessionBox").classList.toggle("hidden", sessions.length === 0);
+      document.getElementById("studySessions").replaceChildren(
+        ...sessions.map(item => {
+          const time = new Date(item.start).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+          return studyRow(`${time} ${item.task || item.subject || "科目なし"}`, Number(item.seconds));
+        })
+      );
+    }
+
+    // 別のタブの Pommo studio で記録が増えたとき
+    window.addEventListener("storage", event => {
+      if (event.key === pommoSessionsKey) renderStudy();
+    });
+
+    // =========================================================
     // 画面全体の更新
     // =========================================================
     function render() {
@@ -4044,6 +4178,7 @@
       renderClasses();
       renderTimetable();
       renderAttendanceRates();
+      renderStudy();
       renderMoney();
       renderMoneyCharts();
       renderHealth();
@@ -4113,6 +4248,19 @@
 
       needsAppleRefresh() {
         return appleNeedsRefresh(dateInput.value);
+      },
+
+      // ---- 勉強（firebase-sync.js から使う）。fn が null なら未ログイン ----
+      setStudyWatcher(fn) {
+        studyWatcher = fn;
+        studyWatchedDate = null;
+        cloudStudy = null;
+        renderStudy();
+      },
+
+      setStudySessions(date, sessions, failed = false) {
+        cloudStudy = { date, sessions, failed };
+        renderStudy();
       },
 
       getLocal: getLocalRaw,
