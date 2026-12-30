@@ -878,6 +878,44 @@
       margin: 30px 0;
     }
 
+    /* ---- 学年暦 ---- */
+    .academic h3 {
+      font-size: 15px;
+      margin: 18px 0 6px;
+    }
+
+    .check-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    .check-line input {
+      width: auto;
+      margin: 0;
+    }
+
+    .range-form {
+      margin-top: 8px;
+    }
+
+    .range-form input[type="text"] {
+      margin-bottom: 4px;
+    }
+
+    .class-day-note {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: bold;
+      color: #8a4b00;
+      background: #fff3e0;
+      border-radius: 6px;
+      padding: 2px 8px;
+      margin-top: 6px;
+    }
+
     /* ---- AIエージェント連携 ---- */
     .agent-badge {
       display: inline-block;
@@ -1297,6 +1335,69 @@
             <tbody id="timetableBody"></tbody>
           </table>
         </div>
+      </section>
+
+      <section class="summary academic" id="academicBox">
+        <h2>🗓️ 授業日と休み（学年暦）</h2>
+        <p class="muted" style="margin-top:0">大学ごとに違う休みや振替授業日を登録すると、時間割・出席・出席率がその通りになります。祝日は自動で判定します。</p>
+
+        <h3 id="academicDayHeading">この日は</h3>
+        <p id="academicDayStatus" style="margin:0 0 8px"></p>
+        <div class="buttons" id="academicDayButtons"></div>
+        <form class="inline-form hidden" id="academicSwapForm" style="margin-top:8px">
+          <select id="academicSwapDay" aria-label="振替で行う曜日">
+            <option value="月曜日">月曜日の授業を行う</option>
+            <option value="火曜日">火曜日の授業を行う</option>
+            <option value="水曜日">水曜日の授業を行う</option>
+            <option value="木曜日">木曜日の授業を行う</option>
+            <option value="金曜日">金曜日の授業を行う</option>
+            <option value="土曜日">土曜日の授業を行う</option>
+          </select>
+          <button class="primary" type="submit">決定</button>
+        </form>
+
+        <label class="check-line">
+          <input type="checkbox" id="academicHolidaysOff">
+          祝日は休みにする（祝日も授業がある大学はオフ）
+        </label>
+
+        <h3>日ごとの設定（休講日・授業日・振替）</h3>
+        <div id="overrideList"></div>
+
+        <h3>学期</h3>
+        <div id="termList"></div>
+        <form id="termForm" class="range-form">
+          <input id="termName" type="text" maxlength="40" placeholder="例：後期" aria-label="学期の名前">
+          <div class="row">
+            <div>
+              <label for="termStart">開始日</label>
+              <input id="termStart" type="date">
+            </div>
+            <div>
+              <label for="termEnd">終了日（任意）</label>
+              <input id="termEnd" type="date">
+            </div>
+          </div>
+          <button type="submit">学期を追加</button>
+        </form>
+
+        <h3>休みの期間</h3>
+        <div id="offRangeList"></div>
+        <form id="offRangeForm" class="range-form">
+          <input id="offRangeName" type="text" maxlength="40" placeholder="例：冬休み、大学祭" aria-label="休みの名前">
+          <div class="row">
+            <div>
+              <label for="offRangeStart">開始日</label>
+              <input id="offRangeStart" type="date">
+            </div>
+            <div>
+              <label for="offRangeEnd">終了日（1日だけなら空）</label>
+              <input id="offRangeEnd" type="date">
+            </div>
+          </div>
+          <button type="submit">休みを追加</button>
+        </form>
+        <p class="muted" style="margin:10px 0 0">Muse と連携していれば、ポータルの学年暦から自動で登録してもらうこともできます。</p>
       </section>
 
       <section class="summary">
@@ -1807,6 +1908,7 @@
     const weightGoalStorageKey = "kalender-weight-goal-v1";
     const mealsStorageKey = "kalender-meals-v1";
     const nutritionGoalStorageKey = "kalender-nutrition-goal-v1";
+    const academicStorageKey = "kalender-academic-v1";
 
     const defaultLessons = [
       { id: 1, name: "国際経済学", day: "", period: "" },
@@ -1828,10 +1930,11 @@
       healthStorageKey,
       weightGoalStorageKey,
       mealsStorageKey,
-      nutritionGoalStorageKey
+      nutritionGoalStorageKey,
+      academicStorageKey
     ];
 
-    let lessons, events, todos, habits, habitLog, money, monthlyBudget, appleCalendars, health, weightGoal, meals, nutritionGoal;
+    let lessons, events, todos, habits, habitLog, money, monthlyBudget, appleCalendars, health, weightGoal, meals, nutritionGoal, academic;
 
     // localStorage から全データを読み直す
     function loadState() {
@@ -1859,6 +1962,7 @@
       meals = loadJSON(mealsStorageKey, []); // [{ id, date, meal, name, kcal, protein, fat, carbs, salt }]
       if (!Array.isArray(meals)) meals = [];
       nutritionGoal = loadJSON(nutritionGoalStorageKey, {});
+      academic = normalizeAcademic(loadJSON(academicStorageKey, null));
       if (typeof nutritionGoal !== "object" || Array.isArray(nutritionGoal)) nutritionGoal = {};
 
       if (!Array.isArray(events)) events = [];
@@ -1884,7 +1988,8 @@
       const doneTodos = dayTodos.filter(todo => todo.done).length;
       const doneHabits = habits.filter(habit => isHabitDone(habit.id, date)).length;
       const dayEvents = events.filter(item => item.date === date).length + appleEventsOn(date).length;
-      const dayLessons = lessons.filter(lesson => lesson.day === selectedDayName()).length;
+      const classDay = selectedClassDay();
+      const dayLessons = classDay ? lessons.filter(lesson => lesson.day === classDay).length : 0;
       const daySpending = money
         .filter(item => item.date === date && item.type === "支出")
         .reduce((sum, item) => sum + item.amount, 0);
@@ -2403,7 +2508,8 @@
       root.replaceChildren();
 
       const selectedDate = parseDate(dateInput.value);
-      const selectedDay = selectedDayName();
+      const dayInfo = classDayInfo(dateInput.value);
+      const selectedDay = dayInfo.day;
 
       document.getElementById("summaryHeading").textContent =
         `🎓 ${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日の出席`;
@@ -2439,9 +2545,16 @@
       const absent = statuses.filter(s => s === "欠席").length;
       const unrecorded = statuses.filter(s => !["出席", "欠席", "遅刻"].includes(s)).length;
 
-      document.getElementById("summaryText").textContent = lessonsForDay.length
-        ? `出席・遅刻：${attended}　欠席：${absent}　未記録：${unrecorded}`
-        : `${selectedDay}の授業はありません。`;
+      const summaryText = document.getElementById("summaryText");
+      summaryText.textContent = selectedDay === null
+        ? `${dayInfo.label}なので、授業はありません。`
+        : lessonsForDay.length
+          ? `出席・遅刻：${attended}　欠席：${absent}　未記録：${unrecorded}`
+          : `${selectedDay}の授業はありません。`;
+      if (selectedDay !== null && dayInfo.kind !== "normal") {
+        summaryText.appendChild(document.createElement("br"));
+        summaryText.appendChild(makeEl("span", "class-day-note", dayInfo.kind === "swap" ? `🔁 ${dayInfo.label}` : `📌 ${dayInfo.label}`));
+      }
 
       // 登録している授業の一覧（編集・削除はここから）
       const all = document.getElementById("allLessons");
@@ -2477,10 +2590,14 @@
     function renderTimetable() {
       const tbody = document.getElementById("timetableBody");
       const header = document.getElementById("timetableHeader");
-      const selectedDay = selectedDayName();
+      const dayInfo = classDayInfo(dateInput.value);
+      const selectedDay = dayInfo.day;
 
       tbody.replaceChildren();
-      header.replaceChildren(makeEl("th", "", "時限"), makeEl("th", "", selectedDay));
+      header.replaceChildren(
+        makeEl("th", "", "時限"),
+        makeEl("th", "", selectedDay === null ? `授業なし（${dayInfo.label}）` : selectedDay + (dayInfo.kind === "swap" ? "（振替）" : ""))
+      );
 
       for (let period = 1; period <= 7; period++) {
         const tr = document.createElement("tr");
@@ -2513,7 +2630,9 @@
 
       const allRecords = getAllRecords();
       const selected = dateInput.value;
-      const semesterStart = "2026-09-25";
+      // 今の学期の始まりから数える（学期を登録していなければ全部）
+      const currentTerm = termOf(selected);
+      const countFrom = currentTerm ? currentTerm.start : "";
 
       lessons.forEach(lesson => {
         let attended = 0;
@@ -2522,10 +2641,11 @@
 
         Object.entries(allRecords).forEach(([date, dayRecords]) => {
           // 学期開始前・選択日より後の記録は無視する
-          if (date < semesterStart || date > selected) return;
+          if (date < countFrom || date > selected) return;
 
-          // 冬休み中の記録は無視する
-          if (date >= "2026-12-26" && date <= "2027-01-03") return;
+          // 登録した休み・学期外の日の記録は無視する（祝日に記録があれば、授業があったとして数える）
+          const kind = classDayInfo(date).kind;
+          if (kind === "off" || kind === "outside") return;
 
           const status = dayRecords[lesson.id];
           if (status === "出席") attended++;
@@ -2571,6 +2691,335 @@
     });
 
     cancelEditButton.addEventListener("click", resetLessonForm);
+
+    // =========================================================
+    // 学年暦（授業日・休み・振替）
+    // =========================================================
+    const SWAP_DAYS = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
+
+    // 何も登録していないときの学年暦（前からの「後期は9/25から・冬休み」の決まりを引き継ぐ）
+    function defaultAcademic() {
+      return {
+        holidaysOff: true,
+        terms: [{ id: 1, name: "後期", start: "2026-09-25", end: "" }],
+        offRanges: [{ id: 1, name: "冬休み", start: "2026-12-26", end: "2027-01-03" }],
+        overrides: []
+      };
+    }
+
+    function normalizeAcademic(value) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return defaultAcademic();
+      return {
+        holidaysOff: value.holidaysOff !== false,
+        terms: Array.isArray(value.terms) ? value.terms : [],
+        offRanges: Array.isArray(value.offRanges) ? value.offRanges : [],
+        overrides: Array.isArray(value.overrides) ? value.overrides : []
+      };
+    }
+
+    function saveAcademic() {
+      saveJSON(academicStorageKey, academic);
+    }
+
+    // ---- 日本の祝日（2025〜2099年向けの計算） ----
+    const holidayMemo = new Map();
+
+    function nthMonday(year, month, n) {
+      const first = new Date(year, month - 1, 1).getDay();
+      return 1 + ((8 - first) % 7) + (n - 1) * 7;
+    }
+
+    function holidaysOfYear(year) {
+      if (holidayMemo.has(year)) return holidayMemo.get(year);
+      const list = new Map();
+      const add = (month, day, name) => {
+        list.set(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, name);
+      };
+      const shift = year - 1980;
+      add(1, 1, "元日");
+      add(1, nthMonday(year, 1, 2), "成人の日");
+      add(2, 11, "建国記念の日");
+      add(2, 23, "天皇誕生日");
+      add(3, Math.floor(20.8431 + 0.242194 * shift - Math.floor(shift / 4)), "春分の日");
+      add(4, 29, "昭和の日");
+      add(5, 3, "憲法記念日");
+      add(5, 4, "みどりの日");
+      add(5, 5, "こどもの日");
+      add(7, nthMonday(year, 7, 3), "海の日");
+      add(8, 11, "山の日");
+      add(9, nthMonday(year, 9, 3), "敬老の日");
+      add(9, Math.floor(23.2488 + 0.242194 * shift - Math.floor(shift / 4)), "秋分の日");
+      add(10, nthMonday(year, 10, 2), "スポーツの日");
+      add(11, 3, "文化の日");
+      add(11, 23, "勤労感謝の日");
+
+      // 国民の休日（祝日にはさまれた平日）
+      [...list.keys()].forEach(date => {
+        const next = addDays(date, 2);
+        const between = addDays(date, 1);
+        if (list.has(next) && !list.has(between) && parseDate(between).getDay() !== 0) {
+          list.set(between, "国民の休日");
+        }
+      });
+
+      // 振替休日（日曜の祝日の次の、祝日でない日）
+      [...list.keys()].sort().forEach(date => {
+        if (parseDate(date).getDay() !== 0) return;
+        let day = addDays(date, 1);
+        while (list.has(day)) day = addDays(day, 1);
+        list.set(day, "振替休日");
+      });
+
+      holidayMemo.set(year, list);
+      return list;
+    }
+
+    function holidayName(date) {
+      return holidaysOfYear(Number(date.slice(0, 4))).get(date) || "";
+    }
+
+    // ---- その日に「何曜日の授業」があるか ----
+    //   { day: "月曜日" か null, kind, label }
+    //   kind: normal / swap（振替）/ classday（授業日にした日）/ off（休み）/ holiday（祝日）/ outside（学期外）
+    function classDayInfo(date) {
+      const weekday = DAY_NAMES[parseDate(date).getDay()];
+      const override = academic.overrides.find(item => item.date === date);
+
+      if (override?.type === "休み") {
+        return { day: null, kind: "off", label: override.note || "休み", override };
+      }
+      if (override?.type === "振替" && SWAP_DAYS.includes(override.as)) {
+        return {
+          day: override.as,
+          kind: "swap",
+          label: `${override.as}の授業（振替${override.note ? "・" + override.note : ""}）`,
+          override
+        };
+      }
+      if (override?.type === "授業日") {
+        return { day: weekday, kind: "classday", label: override.note || "授業日", override };
+      }
+
+      if (academic.terms.length && !termOf(date)) {
+        return { day: null, kind: "outside", label: "学期の期間外" };
+      }
+
+      const off = academic.offRanges.find(range => date >= range.start && date <= (range.end || range.start));
+      if (off) return { day: null, kind: "off", label: off.name };
+
+      const holiday = holidayName(date);
+      if (holiday && academic.holidaysOff) return { day: null, kind: "holiday", label: holiday };
+
+      return { day: weekday, kind: "normal", label: holiday ? `${holiday}（授業あり）` : "" };
+    }
+
+    function termOf(date) {
+      return academic.terms.find(term => date >= term.start && (!term.end || date <= term.end)) || null;
+    }
+
+    // 選んでいる日の授業の曜日（休みなら null）
+    function selectedClassDay() {
+      return classDayInfo(dateInput.value).day;
+    }
+
+    // ---- 画面 ----
+    function rangeLabel(range) {
+      const start = formatDateLabel(range.start);
+      if (!range.end) return `${start}〜`;
+      if (range.end === range.start) return start;
+      return `${start}〜${formatDateLabel(range.end)}`;
+    }
+
+    function academicRow(main, sub, source, onDelete) {
+      const row = makeEl("div", "money-item");
+      const text = makeEl("div", "money-main");
+      if (source) text.appendChild(agentBadge(source));
+      text.appendChild(document.createTextNode(main));
+      text.appendChild(makeEl("span", "money-cat", sub));
+      const deleteButton = makeEl("button", "icon-button", "✕");
+      deleteButton.type = "button";
+      deleteButton.setAttribute("aria-label", `${main}を削除`);
+      deleteButton.addEventListener("click", onDelete);
+      row.append(text, deleteButton);
+      return row;
+    }
+
+    function setOverride(date, data) {
+      academic.overrides = academic.overrides.filter(item => item.date !== date);
+      if (data) {
+        academic.overrides.push({ id: nextId(academic.overrides), date, ...data });
+      }
+      saveAcademic();
+      render();
+    }
+
+    function renderAcademic() {
+      const date = dateInput.value;
+      const info = classDayInfo(date);
+
+      // この日
+      document.getElementById("academicDayHeading").textContent = `${formatDateLabel(date)}は`;
+      const status = document.getElementById("academicDayStatus");
+      status.replaceChildren();
+      if (info.override?.source) status.appendChild(agentBadge(info.override.source));
+      status.appendChild(document.createTextNode(
+        info.day === null
+          ? `${info.label}なので、授業はありません。`
+          : info.kind === "swap"
+            ? `${info.label}です。`
+            : `${info.day}の授業の日です${info.label ? `（${info.label}）` : ""}。`
+      ));
+
+      const buttons = document.getElementById("academicDayButtons");
+      buttons.replaceChildren();
+      const addButton = (label, onClick, className = "small") => {
+        const button = makeEl("button", className, label);
+        button.type = "button";
+        button.addEventListener("click", onClick);
+        buttons.appendChild(button);
+      };
+      if (info.day !== null) {
+        addButton("休みにする", () => {
+          const note = prompt("理由（任意）：例 休講、大学祭", "");
+          if (note === null) return;
+          setOverride(date, { type: "休み", note: note.trim().slice(0, 40) });
+        });
+      }
+      if (info.day === null || info.kind === "swap") {
+        addButton("授業ありにする", () => setOverride(date, { type: "授業日", note: "" }));
+      }
+      addButton("振替にする", () => {
+        document.getElementById("academicSwapForm").classList.toggle("hidden");
+      });
+      if (info.override) {
+        addButton("設定を消す", () => setOverride(date, null), "small danger");
+      }
+      document.getElementById("academicSwapForm").classList.add("hidden");
+
+      document.getElementById("academicHolidaysOff").checked = academic.holidaysOff;
+
+      // 学期
+      const termList = document.getElementById("termList");
+      termList.replaceChildren();
+      if (academic.terms.length === 0) {
+        termList.appendChild(makeEl("p", "empty", "学期を登録しないと、1年中を授業期間として扱います。"));
+      }
+      academic.terms
+        .slice()
+        .sort((a, b) => a.start.localeCompare(b.start))
+        .forEach(term => {
+          termList.appendChild(academicRow(term.name, rangeLabel(term), term.source, () => {
+            if (!confirm(`学期「${term.name}」を削除しますか？`)) return;
+            academic.terms = academic.terms.filter(item => item.id !== term.id);
+            saveAcademic();
+            render();
+          }));
+        });
+
+      // 休みの期間
+      const offList = document.getElementById("offRangeList");
+      offList.replaceChildren();
+      if (academic.offRanges.length === 0) {
+        offList.appendChild(makeEl("p", "empty", "登録している休みはありません。"));
+      }
+      academic.offRanges
+        .slice()
+        .sort((a, b) => a.start.localeCompare(b.start))
+        .forEach(range => {
+          offList.appendChild(academicRow(range.name, rangeLabel(range), range.source, () => {
+            if (!confirm(`「${range.name}」を削除しますか？`)) return;
+            academic.offRanges = academic.offRanges.filter(item => item.id !== range.id);
+            saveAcademic();
+            render();
+          }));
+        });
+
+      // 1日ずつの設定（今日以降を近い順に、過去は最後に）
+      const overrideList = document.getElementById("overrideList");
+      overrideList.replaceChildren();
+      const today = localDateString();
+      const sorted = academic.overrides
+        .slice()
+        .sort((a, b) => (a.date >= today) === (b.date >= today)
+          ? (a.date >= today ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date))
+          : a.date >= today ? -1 : 1);
+      if (sorted.length === 0) {
+        overrideList.appendChild(makeEl("p", "empty", "まだありません。上のボタンで日ごとに決められます。"));
+      }
+      sorted.forEach(item => {
+        const what = item.type === "振替" ? `${item.as}の授業（振替）` : item.type === "授業日" ? "授業あり" : "休み";
+        const row = academicRow(
+          `${formatDateLabel(item.date)}：${what}`,
+          item.note || (item.date < today ? "過ぎた日" : ""),
+          item.source,
+          () => {
+            academic.overrides = academic.overrides.filter(o => o.id !== item.id);
+            saveAcademic();
+            render();
+          }
+        );
+        row.querySelector(".money-main").style.cursor = "pointer";
+        row.querySelector(".money-main").addEventListener("click", () => {
+          dateInput.value = item.date;
+          render();
+        });
+        overrideList.appendChild(row);
+      });
+    }
+
+    document.getElementById("academicSwapForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const as = document.getElementById("academicSwapDay").value;
+      setOverride(dateInput.value, { type: "振替", as, note: "" });
+    });
+
+    document.getElementById("academicHolidaysOff").addEventListener("change", event => {
+      academic.holidaysOff = event.target.checked;
+      saveAcademic();
+      render();
+    });
+
+    function readRangeForm(prefix, label, allowOpenEnd) {
+      const name = document.getElementById(prefix + "Name").value.trim();
+      const start = document.getElementById(prefix + "Start").value;
+      let end = document.getElementById(prefix + "End").value;
+      if (!name || !start) {
+        alert(`${label}の名前と開始日を入力してください。`);
+        return null;
+      }
+      if (!end && !allowOpenEnd) end = start;
+      if (end && end < start) {
+        alert("終了日は開始日より後にしてください。");
+        return null;
+      }
+      return { name: name.slice(0, 40), start, end };
+    }
+
+    function clearRangeForm(prefix) {
+      ["Name", "Start", "End"].forEach(field => {
+        document.getElementById(prefix + field).value = "";
+      });
+    }
+
+    document.getElementById("termForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const data = readRangeForm("term", "学期", true);
+      if (!data) return;
+      academic.terms.push({ id: nextId(academic.terms), ...data });
+      saveAcademic();
+      clearRangeForm("term");
+      render();
+    });
+
+    document.getElementById("offRangeForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const data = readRangeForm("offRange", "休み", false);
+      if (!data) return;
+      academic.offRanges.push({ id: nextId(academic.offRanges), ...data });
+      saveAcademic();
+      clearRangeForm("offRange");
+      render();
+    });
 
     // =========================================================
     // 家計簿
@@ -4248,6 +4697,7 @@
       renderHabits();
       renderEvents();
       renderClasses();
+      renderAcademic();
       renderTimetable();
       renderAttendanceRates();
       renderStudy();

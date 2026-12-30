@@ -7,13 +7,14 @@
 //   GET  /api/agent/summary        … 期間内の予定・やること・時間割を読む
 //   POST /api/agent/events         … 予定を追加・更新・削除（externalId で重複を防ぐ）
 //   POST /api/agent/todos          … やること（課題の締切など）を追加・更新・削除
+//   POST /api/agent/academic       … 学年暦（学期・休みの期間・休講日・授業日・振替）を登録
 //
 //   GET/POST/DELETE /api/agent/key … 連携キーの確認・発行・無効化（Kalenderの画面から。Googleログインが必要）
 //
 // 守りの仕組み
 //   1. エージェントは「連携キー」（kal_…）でだけ入れる。キーはハッシュにして保存し、本人の画面からいつでも無効にできる
 //   2. 連携キーを発行・無効化できるのは、Googleでログインした本人の画面（ALLOWED_ORIGIN）からだけ
-//   3. エージェントが変えられるのは「予定」と「やること」だけ。自分で入力した項目は書き換え・削除できない
+//   3. エージェントが変えられるのは「予定」「やること」「学年暦」だけ。自分で入力した項目は書き換え・削除できない
 //   4. 1回に送れる数・文字数・保存できる数に上限がある
 //
 // 必要な環境変数
@@ -28,7 +29,10 @@ import {
   EVENTS_KEY,
   TODOS_KEY,
   LESSONS_KEY,
+  ACADEMIC_KEY,
+  academicSummary,
   addDays,
+  applyAcademicItems,
   applyAgentItems,
   buildSummary,
   daysBetween,
@@ -37,6 +41,7 @@ import {
   isKind,
   looksLikeAgentKey,
   newAgentKey,
+  parseAcademic,
   parseList,
   storageKeyOf,
   todayInTokyo
@@ -271,17 +276,20 @@ export function createHandler({ getDb = getAdminDb, verifyUser = verifyFirebaseU
       return;
     }
 
-    const [eventsSnap, todosSnap, lessonsSnap] = await Promise.all(
-      [EVENTS_KEY, TODOS_KEY, LESSONS_KEY].map(key => userDataRef(db, uid, key).get())
+    const [eventsSnap, todosSnap, lessonsSnap, academicSnap] = await Promise.all(
+      [EVENTS_KEY, TODOS_KEY, LESSONS_KEY, ACADEMIC_KEY].map(key => userDataRef(db, uid, key).get())
     );
     const read = snap => parseList(snap.exists ? snap.data()?.json : null);
 
-    send(res, 200, buildSummary(
-      { events: read(eventsSnap), todos: read(todosSnap), lessons: read(lessonsSnap) },
-      from,
-      to,
-      today
-    ));
+    send(res, 200, {
+      ...buildSummary(
+        { events: read(eventsSnap), todos: read(todosSnap), lessons: read(lessonsSnap) },
+        from,
+        to,
+        today
+      ),
+      academic: academicSummary(parseAcademic(academicSnap.exists ? academicSnap.data()?.json : null), from, to)
+    });
   }
 
   async function handleItems(req, res, db, uid, kind) {
@@ -301,16 +309,24 @@ export function createHandler({ getDb = getAdminDb, verifyUser = verifyFirebaseU
       return;
     }
 
-    const ref = userDataRef(db, uid, storageKeyOf(kind));
+    const ref = userDataRef(db, uid, kind === "academic" ? ACADEMIC_KEY : storageKeyOf(kind));
     const defaultSource = typeof body?.source === "string" ? body.source : "";
 
     // ほかの端末の保存と混ざらないよう、読み→書きを1つの取引で
     const results = await db.firestore.runTransaction(async tx => {
       const snap = await tx.get(ref);
-      const current = parseList(snap.exists ? snap.data()?.json : null);
-      const outcome = applyAgentItems(kind, current, items, defaultSource);
+      const json = snap.exists ? snap.data()?.json : null;
+      let outcome;
+      let saved;
+      if (kind === "academic") {
+        outcome = applyAcademicItems(parseAcademic(json), items, defaultSource);
+        saved = outcome.academic;
+      } else {
+        outcome = applyAgentItems(kind, parseList(json), items, defaultSource);
+        saved = outcome.list;
+      }
       if (outcome.changed) {
-        tx.set(ref, { json: JSON.stringify(outcome.list), updatedAt: db.serverTimestamp() });
+        tx.set(ref, { json: JSON.stringify(saved), updatedAt: db.serverTimestamp() });
       }
       return outcome.results;
     });
@@ -336,7 +352,7 @@ export function createHandler({ getDb = getAdminDb, verifyUser = verifyFirebaseU
         return;
       }
 
-      if (!["key", "summary", "events", "todos"].includes(action)) {
+      if (!["key", "summary", "events", "todos", "academic"].includes(action)) {
         send(res, 404, { error: "ありません" });
         return;
       }
@@ -361,7 +377,7 @@ export function createHandler({ getDb = getAdminDb, verifyUser = verifyFirebaseU
 
       if (action === "summary") {
         await handleSummary(req, res, db, uid);
-      } else if (isKind(action)) {
+      } else if (isKind(action) || action === "academic") {
         await handleItems(req, res, db, uid, action);
       }
     } catch (error) {
