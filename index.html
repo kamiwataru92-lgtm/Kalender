@@ -669,6 +669,22 @@
       margin-top: 10px;
     }
 
+    /* ---- 家計簿と扶養の切り替え ---- */
+    .view-switch {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .view-switch button {
+      flex: 1;
+    }
+
+    .view-note {
+      margin: 0 4px 12px;
+      font-size: 13px;
+    }
+
     /* ---- 扶養の管理 ---- */
     .next-wall {
       background: #f5f7ff;
@@ -1578,6 +1594,13 @@
 
     <!-- ===== 家計簿 ===== -->
     <div class="tab-panel" data-tab="money">
+      <div class="view-switch" id="moneyViewSwitch" role="group" aria-label="家計簿の表示">
+        <button type="button" data-view="main" class="selected" aria-pressed="true">💴 家計簿（手取り）</button>
+        <button type="button" data-view="fuyou" aria-pressed="false">💼 扶養（額面）</button>
+      </div>
+
+      <div id="moneyViewMain">
+      <p class="muted view-note">実際に入ったお金（手取り）と使ったお金の記録です。バイト代の額面は「扶養」に記録します。</p>
       <section class="summary">
         <h2 id="monthHeading">💴 今月</h2>
         <div class="money-totals">
@@ -1674,6 +1697,105 @@
           <button class="primary" type="submit">記録する</button>
         </form>
       </section>
+      </div>
+
+      <div id="moneyViewFuyou" class="hidden">
+      <p class="muted view-note">税金などが引かれる前の額面で数えます。家計簿の記録とは別で、家計簿の収入には入りません。</p>
+      <section class="summary">
+        <h2 id="fuyouHeading">💼 今年のバイト代</h2>
+        <p class="muted" id="fuyouYearNote" style="margin-top:0"></p>
+
+        <div class="next-wall" id="nextWall">
+          <span id="nextWallLabel"></span>
+          <strong id="nextWallAmount"></strong>
+        </div>
+
+        <div class="money-totals">
+          <div><span>額面の合計</span><strong id="fuyouGross">¥0</strong></div>
+          <div><span>交通費</span><strong id="fuyouCommute">¥0</strong></div>
+          <div><span>月の平均</span><strong id="fuyouAverage">¥0</strong></div>
+        </div>
+
+        <p class="muted" id="fuyouPace"></p>
+        <p class="muted" id="fuyouParentDeduction"></p>
+
+        <label class="check-line">
+          <input type="checkbox" id="fuyouAge1922">
+          今年の12月31日に19〜22歳
+        </label>
+      </section>
+
+      <section class="summary">
+        <h2>🧱 年収の壁まで</h2>
+        <div id="fuyouWalls"></div>
+        <details class="chart-table">
+          <summary>基準の出典と注意</summary>
+          <p class="muted">
+            税金の壁は「1〜12月に支払われた額面（交通費を除く）」で見ます。12月に働いた分が1月に振り込まれたら、翌年の分です。
+            健康保険の扶養は、交通費も含めた「これから1年間の見込み額」で判断されます。
+            この画面の数字は、バイト代のほかに収入がない場合の目安です。
+          </p>
+          <ul class="source-list">
+            <li><a href="https://www.nta.go.jp/publication/pamph/koho/kurashi/html/02_2.htm" target="_blank" rel="noopener">国税庁「パート収入に関する税金」</a>（178万円・119万円・扶養控除の62万円）</li>
+            <li><a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1177.htm" target="_blank" rel="noopener">国税庁「特定親族特別控除」</a>（19〜22歳の控除額の表）</li>
+            <li><a href="https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/102.pdf" target="_blank" rel="noopener">国税庁「令和8年分 年末調整のしかた」変わった点</a>（給与所得控除74万円・136万円・197万円）</li>
+            <li><a href="https://www.nenkin.go.jp/oshirase/taisetu/2025/202508/0819.html" target="_blank" rel="noopener">日本年金機構「19歳以上23歳未満の被扶養者認定」</a>（150万円未満）</li>
+          </ul>
+        </details>
+      </section>
+
+      <section class="summary">
+        <h2>📅 月ごとの額面</h2>
+        <div id="fuyouMonthly"></div>
+      </section>
+
+      <section class="summary">
+        <h2 id="fuyouListHeading">🧾 記録</h2>
+        <div id="fuyouList"></div>
+      </section>
+
+      <section class="editor">
+        <h2>バイト代を記録</h2>
+
+        <form id="fuyouForm">
+          <label for="fuyouDate">給料日（振り込まれた日）</label>
+          <input id="fuyouDate" type="date" required>
+
+          <div class="row">
+            <div>
+              <label for="fuyouAmount">額面（円）</label>
+              <input
+                id="fuyouAmount"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                placeholder="例：85000"
+                required
+              >
+            </div>
+            <div>
+              <label for="fuyouCommuteInput">交通費（任意）</label>
+              <input
+                id="fuyouCommuteInput"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                placeholder="例：4000"
+              >
+            </div>
+          </div>
+          <p class="muted" style="margin:-8px 0 12px">額面は、税金などが引かれる前の金額です（交通費は含めません）。給与明細の「総支給額」から交通費を引いた額になります。</p>
+
+          <label for="fuyouPlace">勤務先メモ（任意）</label>
+          <input id="fuyouPlace" type="text" maxlength="40" placeholder="例：カフェ" list="fuyouPlaces">
+          <datalist id="fuyouPlaces"></datalist>
+
+          <button class="primary" type="submit">記録する</button>
+        </form>
+      </section>
+      </div>
     </div>
 
     <!-- ===== 健康 ===== -->
@@ -1849,104 +1971,6 @@
       </section>
     </div>
 
-    <!-- ===== 扶養 ===== -->
-    <div class="tab-panel" data-tab="fuyou">
-      <section class="summary">
-        <h2 id="fuyouHeading">💼 今年のバイト代</h2>
-        <p class="muted" id="fuyouYearNote" style="margin-top:0"></p>
-
-        <div class="next-wall" id="nextWall">
-          <span id="nextWallLabel"></span>
-          <strong id="nextWallAmount"></strong>
-        </div>
-
-        <div class="money-totals">
-          <div><span>額面の合計</span><strong id="fuyouGross">¥0</strong></div>
-          <div><span>交通費</span><strong id="fuyouCommute">¥0</strong></div>
-          <div><span>月の平均</span><strong id="fuyouAverage">¥0</strong></div>
-        </div>
-
-        <p class="muted" id="fuyouPace"></p>
-        <p class="muted" id="fuyouParentDeduction"></p>
-
-        <label class="check-line">
-          <input type="checkbox" id="fuyouAge1922">
-          今年の12月31日に19〜22歳
-        </label>
-      </section>
-
-      <section class="summary">
-        <h2>🧱 年収の壁まで</h2>
-        <div id="fuyouWalls"></div>
-        <details class="chart-table">
-          <summary>基準の出典と注意</summary>
-          <p class="muted">
-            税金の壁は「1〜12月に支払われた額面（交通費を除く）」で見ます。12月に働いた分が1月に振り込まれたら、翌年の分です。
-            健康保険の扶養は、交通費も含めた「これから1年間の見込み額」で判断されます。
-            この画面の数字は、バイト代のほかに収入がない場合の目安です。
-          </p>
-          <ul class="source-list">
-            <li><a href="https://www.nta.go.jp/publication/pamph/koho/kurashi/html/02_2.htm" target="_blank" rel="noopener">国税庁「パート収入に関する税金」</a>（178万円・119万円・扶養控除の62万円）</li>
-            <li><a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1177.htm" target="_blank" rel="noopener">国税庁「特定親族特別控除」</a>（19〜22歳の控除額の表）</li>
-            <li><a href="https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/102.pdf" target="_blank" rel="noopener">国税庁「令和8年分 年末調整のしかた」変わった点</a>（給与所得控除74万円・136万円・197万円）</li>
-            <li><a href="https://www.nenkin.go.jp/oshirase/taisetu/2025/202508/0819.html" target="_blank" rel="noopener">日本年金機構「19歳以上23歳未満の被扶養者認定」</a>（150万円未満）</li>
-          </ul>
-        </details>
-      </section>
-
-      <section class="summary">
-        <h2>📅 月ごとの額面</h2>
-        <div id="fuyouMonthly"></div>
-      </section>
-
-      <section class="summary">
-        <h2 id="fuyouListHeading">🧾 記録</h2>
-        <div id="fuyouList"></div>
-      </section>
-
-      <section class="editor">
-        <h2>バイト代を記録</h2>
-
-        <form id="fuyouForm">
-          <label for="fuyouDate">給料日（振り込まれた日）</label>
-          <input id="fuyouDate" type="date" required>
-
-          <div class="row">
-            <div>
-              <label for="fuyouAmount">額面（円）</label>
-              <input
-                id="fuyouAmount"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                step="1"
-                placeholder="例：85000"
-                required
-              >
-            </div>
-            <div>
-              <label for="fuyouCommuteInput">交通費（任意）</label>
-              <input
-                id="fuyouCommuteInput"
-                type="number"
-                inputmode="numeric"
-                min="0"
-                step="1"
-                placeholder="例：4000"
-              >
-            </div>
-          </div>
-          <p class="muted" style="margin:-8px 0 12px">額面は、税金などが引かれる前の金額です（交通費は含めません）。給与明細の「総支給額」から交通費を引いた額になります。</p>
-
-          <label for="fuyouPlace">勤務先メモ（任意）</label>
-          <input id="fuyouPlace" type="text" maxlength="40" placeholder="例：カフェ" list="fuyouPlaces">
-          <datalist id="fuyouPlaces"></datalist>
-
-          <button class="primary" type="submit">記録する</button>
-        </form>
-      </section>
-    </div>
-
     <footer>Kalender · 生活管理</footer>
   </main>
 
@@ -1957,7 +1981,6 @@
     <button type="button" data-tab="study"><span class="tab-icon">⏱️</span>勉強</button>
     <button type="button" data-tab="money"><span class="tab-icon">💴</span>家計簿</button>
     <button type="button" data-tab="health"><span class="tab-icon">🩺</span>健康</button>
-    <button type="button" data-tab="fuyou"><span class="tab-icon">💼</span>扶養</button>
   </nav>
 
   <script>
@@ -2084,7 +2107,53 @@
     } catch (error) {
       // そのまま「生活」タブ
     }
+    // 以前は「扶養」が別のタブだった。今は家計簿の中なので、家計簿の扶養を開く
+    const moneyViewStorageKey = "kalender-money-view-v1";
+    if (initialTab === "fuyou") {
+      initialTab = "money";
+      try {
+        localStorage.setItem(moneyViewStorageKey, "fuyou");
+      } catch (error) {
+        // 保存できなくても家計簿は開く
+      }
+    }
     showTab(initialTab);
+
+    // ---- 家計簿の中の「家計簿（手取り）」と「扶養（額面）」の切り替え ----
+    const moneyViewButtons = document.querySelectorAll("#moneyViewSwitch button");
+
+    function showMoneyView(view) {
+      if (view !== "fuyou") view = "main";
+
+      document.getElementById("moneyViewMain").classList.toggle("hidden", view !== "main");
+      document.getElementById("moneyViewFuyou").classList.toggle("hidden", view !== "fuyou");
+
+      moneyViewButtons.forEach(button => {
+        const on = button.dataset.view === view;
+        button.classList.toggle("selected", on);
+        button.setAttribute("aria-pressed", String(on));
+      });
+
+      try {
+        localStorage.setItem(moneyViewStorageKey, view);
+      } catch (error) {
+        // 保存できなくても表示には影響しない
+      }
+
+      window.dispatchEvent(new CustomEvent("kalender-money-view", { detail: view }));
+    }
+
+    moneyViewButtons.forEach(button => {
+      button.addEventListener("click", () => showMoneyView(button.dataset.view));
+    });
+
+    let initialMoneyView = "main";
+    try {
+      initialMoneyView = localStorage.getItem(moneyViewStorageKey) || "main";
+    } catch (error) {
+      // そのまま家計簿
+    }
+    showMoneyView(initialMoneyView);
 
     // =========================================================
     // データ
@@ -3837,6 +3906,11 @@
     window.addEventListener("kalender-tab", event => {
       if (event.detail === "money") renderMoneyCharts();
       if (event.detail === "health") renderHealthCharts();
+    });
+
+    // 家計簿の中で「家計簿」に切り替えたとき（扶養を見ている間は幅が測れないので）
+    window.addEventListener("kalender-money-view", event => {
+      if (event.detail === "main") renderMoneyCharts();
     });
 
     // =========================================================

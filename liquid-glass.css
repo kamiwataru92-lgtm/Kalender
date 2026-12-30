@@ -276,7 +276,7 @@ button.primary,
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc((100% - 10px) / 7);
+  width: calc((100% - 10px) / 6);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.62);
   box-shadow: var(--lg-rim), 0 3px 10px rgba(38, 56, 120, 0.16);
@@ -288,7 +288,6 @@ button.primary,
 .tab-bar:has(button:nth-child(4).active)::before { transform: translateX(300%); }
 .tab-bar:has(button:nth-child(5).active)::before { transform: translateX(400%); }
 .tab-bar:has(button:nth-child(6).active)::before { transform: translateX(500%); }
-.tab-bar:has(button:nth-child(7).active)::before { transform: translateX(600%); }
 
 .tab-bar button {
   position: relative;
