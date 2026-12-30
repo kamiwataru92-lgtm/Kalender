@@ -252,3 +252,171 @@ export function buildSummary({ events, todos, lessons }, from, to, today) {
       .map(item => publicFields(item, ["name", "day", "period"]))
   };
 }
+
+// ---- 学年暦（授業期間・休み・振替） ----
+export const ACADEMIC_KEY = "kalender-academic-v1";
+
+const WEEKDAYS = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
+const DAY_TYPES = ["休み", "授業日", "振替"];
+
+export function parseAcademic(json) {
+  let value = null;
+  if (typeof json === "string") {
+    try {
+      value = JSON.parse(json);
+    } catch (error) {
+      value = null;
+    }
+  }
+  const academic = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  return {
+    holidaysOff: academic.holidaysOff !== false,
+    terms: Array.isArray(academic.terms) ? academic.terms : [],
+    offRanges: Array.isArray(academic.offRanges) ? academic.offRanges : [],
+    overrides: Array.isArray(academic.overrides) ? academic.overrides : []
+  };
+}
+
+function validateRange(item, label) {
+  const name = cleanText(item.name, 40);
+  if (!name) return { error: `name が必要です（${label}の名前、40文字まで）` };
+  if (!isDateString(item.start)) return { error: "start は YYYY-MM-DD で指定してください" };
+  const end = item.end === undefined || item.end === null ? "" : item.end;
+  if (end !== "" && !isDateString(end)) return { error: "end は YYYY-MM-DD で指定してください" };
+  if (end && end < item.start) return { error: "end は start 以降にしてください" };
+  if (end && daysBetween(item.start, end) > 400) return { error: "期間は400日以内にしてください" };
+  return { fields: { name, start: item.start, end } };
+}
+
+const ACADEMIC_KINDS = {
+  term: { list: "terms", validate: item => validateRange(item, "学期") },
+  off: {
+    list: "offRanges",
+    validate: item => {
+      const checked = validateRange(item, "休み");
+      if (checked.fields && !checked.fields.end) checked.fields.end = checked.fields.start;
+      return checked;
+    }
+  },
+  day: {
+    list: "overrides",
+    validate: item => {
+      if (!isDateString(item.date)) return { error: "date は YYYY-MM-DD で指定してください" };
+      if (!DAY_TYPES.includes(item.dayType)) return { error: "dayType は 休み・授業日・振替 のどれかです" };
+      const fields = { date: item.date, type: item.dayType, note: cleanText(item.note, 40) || "" };
+      if (item.dayType === "振替") {
+        if (!WEEKDAYS.includes(item.as)) return { error: "振替は as に曜日（例：月曜日）を指定してください" };
+        fields.as = item.as;
+      }
+      return { fields };
+    }
+  }
+};
+
+// 学年暦に、エージェントからの項目をまとめて反映する（純粋な関数）
+//   type: term（学期）/ off（休みの期間）/ day（休講日・授業日・振替の1日）
+//   day は、同じ日付の設定があれば置き換える（1日1つ）
+export function applyAcademicItems(current, items, defaultSource = "") {
+  const academic = {
+    ...current,
+    terms: current.terms.slice(),
+    offRanges: current.offRanges.slice(),
+    overrides: current.overrides.slice()
+  };
+  const results = [];
+  let changed = false;
+
+  items.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      results.push({ index, status: "error", error: "項目はオブジェクトで指定してください" });
+      return;
+    }
+    const kind = ACADEMIC_KINDS[raw.type];
+    if (!kind) {
+      results.push({ index, status: "error", error: "type は term・off・day のどれかです" });
+      return;
+    }
+    const externalId = cleanExternalId(raw.externalId);
+    if (externalId === null) {
+      results.push({ index, status: "error", error: "externalId は200文字までの文字列です" });
+      return;
+    }
+
+    const list = academic[kind.list];
+    let position = externalId ? list.findIndex(item => item && item.source && item.externalId === externalId) : -1;
+
+    if (raw.delete === true) {
+      if (!externalId) {
+        results.push({ index, status: "error", error: "削除には externalId が必要です" });
+      } else if (position === -1) {
+        results.push({ index, status: "not_found", externalId });
+      } else {
+        const [removed] = list.splice(position, 1);
+        changed = true;
+        results.push({ index, status: "deleted", id: removed.id, externalId });
+      }
+      return;
+    }
+
+    const checked = kind.validate(raw);
+    if (checked.error) {
+      results.push({ index, status: "error", error: checked.error });
+      return;
+    }
+
+    const source = cleanSource(raw.source) || defaultSource || "AI";
+    const agentSig = signature(source, checked.fields);
+
+    // 1日の設定は日付ごとに1つ。本人が決めた日は上書きしない
+    if (raw.type === "day" && position === -1) {
+      const sameDate = list.findIndex(item => item && item.date === checked.fields.date);
+      if (sameDate !== -1) {
+        if (!list[sameDate].source) {
+          results.push({ index, status: "skipped", error: "この日は本人が設定済みです", id: list[sameDate].id });
+          return;
+        }
+        position = sameDate;
+      }
+    }
+
+    if (position !== -1) {
+      const existing = list[position];
+      if (existing.agentSig === agentSig) {
+        results.push({ index, status: "unchanged", id: existing.id, externalId });
+        return;
+      }
+      const updated = { id: existing.id, ...checked.fields, source, agentSig };
+      if (externalId || existing.externalId) updated.externalId = externalId || existing.externalId;
+      list[position] = updated;
+      changed = true;
+      results.push({ index, status: "updated", id: existing.id, externalId });
+      return;
+    }
+
+    if (list.length >= 500) {
+      results.push({ index, status: "error", error: "保存できる数の上限に達しています" });
+      return;
+    }
+
+    const added = { id: nextId(list), ...checked.fields, source, agentSig };
+    if (externalId) added.externalId = externalId;
+    list.push(added);
+    changed = true;
+    results.push({ index, status: "added", id: added.id, ...(externalId ? { externalId } : {}) });
+  });
+
+  return { academic, results, changed };
+}
+
+export function academicSummary(academic, from, to) {
+  const strip = item => {
+    const { agentSig, ...rest } = item;
+    return rest;
+  };
+  return {
+    holidaysOff: academic.holidaysOff,
+    terms: academic.terms.map(strip),
+    offRanges: academic.offRanges.filter(r => r.start <= to && (r.end || r.start) >= from).map(strip),
+    overrides: academic.overrides.filter(o => o.date >= from && o.date <= to).map(strip)
+  };
+}
