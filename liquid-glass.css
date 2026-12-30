@@ -72,6 +72,9 @@ footer,
 .event-meta,
 .event-memo,
 .money-totals span,
+.next-wall span,
+.wall-note,
+.wall-group-title,
 .money-item .money-cat,
 .nutrient-row .nutrient-value,
 .apple-cal-url {
@@ -115,6 +118,7 @@ button.danger,
 
 .chip,
 .money-totals div,
+.next-wall,
 .event-item,
 .event-item.apple {
   background: var(--lg-inset);
@@ -272,7 +276,7 @@ button.primary,
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc((100% - 10px) / 6);
+  width: calc((100% - 10px) / 7);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.62);
   box-shadow: var(--lg-rim), 0 3px 10px rgba(38, 56, 120, 0.16);
@@ -284,6 +288,7 @@ button.primary,
 .tab-bar:has(button:nth-child(4).active)::before { transform: translateX(300%); }
 .tab-bar:has(button:nth-child(5).active)::before { transform: translateX(400%); }
 .tab-bar:has(button:nth-child(6).active)::before { transform: translateX(500%); }
+.tab-bar:has(button:nth-child(7).active)::before { transform: translateX(600%); }
 
 .tab-bar button {
   position: relative;
@@ -306,6 +311,8 @@ button.primary,
 
 .tab-bar button .tab-icon {
   height: 24px;
+  font-size: 21px;
+  line-height: 24px;
 }
 
 .tab-icon svg {
