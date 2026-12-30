@@ -1008,7 +1008,7 @@
       margin-top: 6px;
     }
 
-    /* ---- AIエージェント連携 ---- */
+    /* ---- 以前のAI連携で追加された項目の印 ---- */
     .agent-badge {
       display: inline-block;
       font-size: 11px;
@@ -1019,30 +1019,6 @@
       padding: 1px 6px;
       margin-right: 6px;
       vertical-align: 1px;
-    }
-
-    .agent-key-box {
-      background: #f5f7ff;
-      border-radius: 9px;
-      padding: 12px;
-      margin-top: 12px;
-    }
-
-    .agent-key-box input,
-    .agent-key-box textarea {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 13px;
-    }
-
-    .agent-key-box textarea {
-      font-family: inherit;
-      min-height: 150px;
-    }
-
-    .agent-warning {
-      color: #b42318;
-      font-size: 13px;
-      margin: 0 0 8px;
     }
 
     /* ---- Appleのカレンダー ---- */
@@ -1296,28 +1272,6 @@
         <p class="muted hidden" id="aiMenuNote" style="margin-top:10px"></p>
         <ol class="ai-menu-list" id="aiMenuList"></ol>
       </section>
-
-      <!-- AIエージェント連携（agent-link.js） -->
-      <section class="summary hidden" id="agentBox">
-        <h2>🤖 AIエージェント連携</h2>
-        <p class="muted" style="margin-top:0">
-          Muse などのAIに「連携キー」を渡すと、Gmail や大学のポータルで見つけた予定・課題の締切を、
-          AIが自動で Kalender に追加してくれます。AIが追加したものには <span class="agent-badge">🤖 Gmail</span> のような印が付きます。
-        </p>
-        <p id="agentStatus" class="muted"></p>
-        <div class="buttons" id="agentButtons"></div>
-        <div class="agent-key-box hidden" id="agentNewKey">
-          <p class="agent-warning">⚠️ このキーは今だけ表示されます。Museの「安全な入力欄」に貼ってください。チャットやメールには貼らないでください。</p>
-          <label for="agentKeyValue">連携キー</label>
-          <div class="inline-form">
-            <input id="agentKeyValue" type="text" readonly>
-            <button type="button" id="agentCopyKey">コピー</button>
-          </div>
-          <label for="agentPrompt" style="margin-top:12px">Museに送る文（キーは入っていません）</label>
-          <textarea id="agentPrompt" readonly></textarea>
-          <button type="button" id="agentCopyPrompt" style="margin-top:8px">文をコピー</button>
-        </div>
-      </section>
     </div>
 
     <!-- ===== 予定 ===== -->
@@ -1492,7 +1446,6 @@
           </div>
           <button type="submit">休みを追加</button>
         </form>
-        <p class="muted" style="margin:10px 0 0">Muse と連携していれば、ポータルの学年暦から自動で登録してもらうこともできます。</p>
       </section>
 
       <section class="summary">
@@ -2235,7 +2188,7 @@
       saveJSON(todosStorageKey, todos);
     }
 
-    // AIエージェント（Muse など）が追加した項目の印
+    // 以前のAI連携で追加された項目（source があるもの）の印
     function agentBadge(source) {
       const badge = makeEl("span", "agent-badge", "🤖 " + source);
       badge.title = `AIが${source}から追加`;
@@ -5365,8 +5318,5 @@
 
   <!-- Appleのカレンダー読み込み（ai-config.js のサーバーを使う） -->
   <script type="module" src="apple-calendar.js"></script>
-
-  <!-- AIエージェント連携（ai-config.js のサーバーを使う） -->
-  <script type="module" src="agent-link.js"></script>
 </body>
 </html>
