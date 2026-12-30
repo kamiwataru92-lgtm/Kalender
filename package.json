@@ -2,9 +2,13 @@
   "name": "kalender",
   "private": true,
   "type": "module",
-  "description": "Kalender - 大学生のための生活管理アプリ（api/ は Vercel で動くサーバー部分：AI献立提案とAppleカレンダー読み込み）",
+  "description": "Kalender - 大学生のための生活管理アプリ（api/ は Vercel で動くサーバー部分：AI献立提案・Appleカレンダー読み込み・AIエージェント連携）",
   "dependencies": {
+    "firebase-admin": "^14.7.0",
     "ical.js": "^2.2.1",
     "jose": "^6.2.18"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
