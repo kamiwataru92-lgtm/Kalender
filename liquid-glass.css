@@ -173,6 +173,10 @@ textarea {
   border-radius: 14px;
 }
 
+input[type="checkbox"] {
+  min-height: 0;
+}
+
 button {
   min-height: 44px;
   background: rgba(255, 255, 255, 0.66);
