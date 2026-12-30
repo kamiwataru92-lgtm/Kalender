@@ -1,0 +1,364 @@
+/* =========================================================
+   Kalender - Liquid Glass テーマ
+   index.html の基本スタイルの上に重ねるだけのファイル。
+   元の見た目に戻すときは、index.html の
+   <link rel="stylesheet" href="liquid-glass.css"> を消す。
+
+   考え方：
+   - ガラス（ぼかし）は、浮いている部品だけ（日付バー・タブバー・ダイアログ）
+   - 中身のカードは半透明の白だけにして、文字を読みやすく、動作を軽くする
+   ========================================================= */
+
+:root {
+  --lg-ink: #18213a;
+  --lg-ink-2: #4a556b;
+  --lg-accent: #2f52d4;
+  --lg-danger: #a81e14;
+  --lg-line: rgba(40, 60, 120, 0.13);
+
+  --lg-card: rgba(255, 255, 255, 0.72);
+  --lg-inset: rgba(255, 255, 255, 0.62);
+  --lg-field: rgba(255, 255, 255, 0.85);
+  --lg-glass: rgba(255, 255, 255, 0.56);
+  --lg-blur: blur(18px) saturate(185%);
+
+  /* ガラスのふち：上と左上が光り、下がうっすら影になる */
+  --lg-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 1px 0 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 1px rgba(70, 90, 160, 0.16),
+    inset 0 10px 16px -10px rgba(255, 255, 255, 0.9);
+  --lg-float: 0 10px 30px rgba(38, 56, 120, 0.2), 0 2px 6px rgba(38, 56, 120, 0.1);
+
+  --lg-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+/* ---- 背景：ガラス越しに透ける色 ---- */
+html {
+  background: #e8eefc;
+}
+
+body {
+  background: none;
+  color: var(--lg-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  padding-bottom: calc(116px + env(safe-area-inset-bottom));
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(75% 42% at 8% 4%, #a9c6ff 0%, transparent 100%),
+    radial-gradient(70% 40% at 100% 24%, #d5c2ff 0%, transparent 100%),
+    radial-gradient(80% 40% at 0% 66%, #b3ebe6 0%, transparent 100%),
+    radial-gradient(85% 42% at 96% 98%, #ffd3c4 0%, transparent 100%),
+    #e8eefc;
+}
+
+.description,
+.status,
+.lesson-time,
+.muted,
+.empty,
+.sync-text,
+footer,
+.chip .chip-label,
+.habit-streak,
+.habit-day,
+.event-meta,
+.event-memo,
+.money-totals span,
+.next-wall span,
+.wall-note,
+.wall-group-title,
+.money-item .money-cat,
+.nutrient-row .nutrient-value,
+.apple-cal-url {
+  color: var(--lg-ink-2);
+}
+
+.check-item.done .check-text,
+.icon-button {
+  color: #5d687d;
+}
+
+.expense,
+button.danger,
+.check-item .check-sub,
+.apple-cal-error,
+#appleStatus.error {
+  color: var(--lg-danger);
+}
+
+.study-link,
+.upcoming-date,
+.chart-table summary,
+.nutrition-goal summary,
+.apple-help summary {
+  color: var(--lg-accent);
+}
+
+/* ---- 中身のカード ---- */
+.summary,
+.card,
+.editor,
+.timetable,
+.sync-bar {
+  background: var(--lg-card);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 6px 22px rgba(38, 56, 120, 0.08);
+}
+
+.chip,
+.money-totals div,
+.next-wall,
+.event-item,
+.event-item.apple {
+  background: var(--lg-inset);
+  border-radius: 14px;
+}
+
+.chip {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.timetable table {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.timetable th,
+.timetable .period-label {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.timetable th,
+.timetable td,
+.check-item,
+.habit-item,
+.money-item,
+.apple-cal,
+.study-list li,
+#mealList,
+.chart-table th,
+.chart-table td {
+  border-color: var(--lg-line);
+}
+
+.progress,
+.category-bar,
+.habit-dot {
+  background: rgba(60, 85, 160, 0.15);
+}
+
+.progress > div,
+.category-bar > div,
+.habit-dot.on {
+  background: var(--lg-accent);
+}
+
+.progress.over > div {
+  background: var(--lg-danger);
+}
+
+/* ---- 入力欄とボタン ---- */
+input,
+select,
+textarea {
+  min-height: 46px;
+  background: var(--lg-field);
+  border-color: rgba(40, 60, 120, 0.2);
+  border-radius: 14px;
+}
+
+input[type="checkbox"] {
+  min-height: 0;
+}
+
+button {
+  min-height: 44px;
+  background: rgba(255, 255, 255, 0.66);
+  border-color: rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(38, 56, 120, 0.12);
+  touch-action: manipulation;
+  transition: transform 0.25s var(--lg-spring), background-color 0.2s;
+}
+
+button:active {
+  transform: scale(0.95);
+}
+
+button.selected,
+button.primary,
+.habit-toggle.done {
+  background: linear-gradient(180deg, #4368e4, var(--lg-accent));
+  border-color: transparent;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 4px 14px rgba(47, 82, 212, 0.32);
+}
+
+.icon-button {
+  min-width: 44px;
+  background: none;
+  box-shadow: none;
+}
+
+.upcoming-item {
+  border-radius: 14px;
+}
+
+.dialog-buttons button {
+  border-radius: 18px;
+}
+
+:is(button, input, select, textarea, a, summary):focus-visible {
+  outline: 3px solid var(--lg-accent);
+  outline-offset: 2px;
+}
+
+/* ---- ガラス：日付バー ---- */
+.date-bar {
+  top: calc(8px + env(safe-area-inset-top));
+  margin: 12px 0 16px;
+  padding: 6px;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--lg-glass);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-rim), var(--lg-float);
+}
+
+.date-bar input {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  border-radius: 999px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.date-bar button {
+  height: 44px;
+}
+
+/* ---- ガラス：タブバー ---- */
+.tab-bar {
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 5px;
+  border: none;
+  border-radius: 999px;
+  background: var(--lg-glass);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-rim), var(--lg-float);
+}
+
+/* 選んだタブへすべるレンズ */
+.tab-bar::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: var(--lg-rim), 0 3px 10px rgba(38, 56, 120, 0.16);
+  transition: transform 0.45s var(--lg-spring);
+}
+
+.tab-bar:has(button:nth-child(2).active)::before { transform: translateX(100%); }
+.tab-bar:has(button:nth-child(3).active)::before { transform: translateX(200%); }
+.tab-bar:has(button:nth-child(4).active)::before { transform: translateX(300%); }
+.tab-bar:has(button:nth-child(5).active)::before { transform: translateX(400%); }
+.tab-bar:has(button:nth-child(6).active)::before { transform: translateX(500%); }
+.tab-bar:has(button:nth-child(7).active)::before { transform: translateX(600%); }
+
+.tab-bar button {
+  position: relative;
+  min-width: 0;
+  min-height: 52px;
+  max-width: none;
+  justify-content: center;
+  padding: 6px 2px;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  color: #35405a;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tab-bar button.active {
+  color: #2342b8;
+}
+
+.tab-bar button .tab-icon {
+  height: 24px;
+  font-size: 21px;
+  line-height: 24px;
+}
+
+.tab-icon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- ガラス：ダイアログ ---- */
+dialog {
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-rim), var(--lg-float);
+}
+
+/* ---- 透明感や動きを減らす設定の人向け ---- */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --lg-card: #fff;
+    --lg-inset: #f3f6ff;
+    --lg-field: #fff;
+    --lg-glass: #fff;
+    --lg-blur: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --lg-glass: rgba(255, 255, 255, 0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .tab-bar::before {
+    transition: none;
+  }
+
+  button:active {
+    transform: none;
+  }
+}

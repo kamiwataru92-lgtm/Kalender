@@ -115,6 +115,20 @@ async function start() {
   }
 
   let unsubscribe = null;
+  let unsubscribeStudy = null;
+
+  // Pommo studio の勉強記録（users/{uid}/study）を、表示中の日だけ読む。書き込みはしない
+  function watchStudy(uid, date) {
+    if (unsubscribeStudy) unsubscribeStudy();
+    unsubscribeStudy = fs.onSnapshot(
+      fs.query(fs.collection(db, "users", uid, "study"), fs.where("date", "==", date)),
+      snap => K.setStudySessions(date, snap.docs.map(docSnap => docSnap.data())),
+      error => {
+        console.error("勉強の記録を読めませんでした", error);
+        K.setStudySessions(date, [], true);
+      }
+    );
+  }
 
   loginButton.addEventListener("click", async () => {
     const provider = new auth.GoogleAuthProvider();
@@ -152,6 +166,11 @@ async function start() {
       unsubscribe = null;
     }
     K.setCloudSaver(null);
+    if (unsubscribeStudy) {
+      unsubscribeStudy();
+      unsubscribeStudy = null;
+    }
+    K.setStudyWatcher(user ? date => watchStudy(user.uid, date) : null);
     window.dispatchEvent(new CustomEvent("kalender-auth", { detail: { loggedIn: Boolean(user) } }));
 
     if (!user) {
